@@ -406,6 +406,10 @@ class DBService {
       "ALTER TABLE expenses ADD COLUMN deleted_at TEXT",
       // D-1 — variable payment schedule override
       "ALTER TABLE installment_plans ADD COLUMN payment_schedule_json TEXT",
+      // R-1 — recurring skip/pause per period
+      "ALTER TABLE recurring ADD COLUMN paused_until TEXT",
+      "ALTER TABLE recurring ADD COLUMN skip_count INTEGER DEFAULT 0",
+      "ALTER TABLE recurring ADD COLUMN every_n_days_interval INTEGER DEFAULT 1",
     ];
     for (final sql in cols) {
       try {
@@ -906,6 +910,20 @@ class DBService {
       await db.execute('''
         CREATE UNIQUE INDEX IF NOT EXISTS idx_tax_filings_date_label
         ON tax_filings(deadline_date, period_label)
+      ''');
+    } catch (_) {}
+    // R-2 — recurring execution history log
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS recurring_log(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          recurring_id INTEGER NOT NULL,
+          logged_date TEXT NOT NULL,
+          amount REAL NOT NULL,
+          expense_id INTEGER,
+          skipped INTEGER DEFAULT 0,
+          created_at TEXT NOT NULL
+        )
       ''');
     } catch (_) {}
   }
@@ -2458,6 +2476,23 @@ class DBService {
   static Future<List<Map<String, dynamic>>> getRecurring() async {
     final db = await getDB();
     return db.query('recurring', orderBy: 'next_date ASC');
+  }
+
+  // ── RECURRING LOG ──────────────────────────────────────────
+
+  static Future<void> insertRecurringLog(Map<String, dynamic> data) async {
+    final db = await getDB();
+    await db.insert('recurring_log', data,
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static Future<List<Map<String, dynamic>>> getRecurringLog(
+      int recurringId) async {
+    final db = await getDB();
+    return db.query('recurring_log',
+        where: 'recurring_id = ?',
+        whereArgs: [recurringId],
+        orderBy: 'logged_date DESC');
   }
 
   // ── DEBTS ─────────────────────────────────────────────────
