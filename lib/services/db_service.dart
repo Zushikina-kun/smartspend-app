@@ -926,6 +926,18 @@ class DBService {
         )
       ''');
     } catch (_) {}
+    // N-3 — asset value history
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS asset_value_history(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          asset_id INTEGER NOT NULL,
+          old_value REAL NOT NULL,
+          new_value REAL NOT NULL,
+          changed_at TEXT NOT NULL
+        )
+      ''');
+    } catch (_) {}
   }
 
   /// Adds a column to [table] if it does not already exist.
@@ -3627,6 +3639,40 @@ class DBService {
   static Future<void> deleteNetWorthAsset(int id) async {
     final db = await getDB();
     await db.delete('net_worth_assets', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Update a manual asset/liability; writes to asset_value_history when value changes.
+  static Future<void> updateNetWorthAsset(Map<String, dynamic> data) async {
+    final db = await getDB();
+    final id = data['id'] as int;
+    // Record value change before saving
+    final rows =
+        await db.query('net_worth_assets', where: 'id = ?', whereArgs: [id]);
+    if (rows.isNotEmpty) {
+      final oldValue = (rows.first['value'] as num).toDouble();
+      final newValue = (data['value'] as num).toDouble();
+      if (oldValue != newValue) {
+        await db.insert('asset_value_history', {
+          'asset_id': id,
+          'old_value': oldValue,
+          'new_value': newValue,
+          'changed_at': DateTime.now().toIso8601String(),
+        });
+      }
+    }
+    final toUpdate = Map<String, dynamic>.from(data)..remove('id');
+    await db
+        .update('net_worth_assets', toUpdate, where: 'id = ?', whereArgs: [id]);
+  }
+
+  static Future<List<Map<String, dynamic>>> getAssetValueHistory(
+      int assetId) async {
+    final db = await getDB();
+    return db.query('asset_value_history',
+        where: 'asset_id = ?',
+        whereArgs: [assetId],
+        orderBy: 'changed_at DESC',
+        limit: 6);
   }
 
   // ── WALLETS ───────────────────────────────────────────────────────────────

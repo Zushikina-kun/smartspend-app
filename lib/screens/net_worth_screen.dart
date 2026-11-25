@@ -132,9 +132,16 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
   }
 
   void _showAddDialog() {
-    final nameCtrl = TextEditingController();
-    final valueCtrl = TextEditingController();
-    String selectedCategory = 'Property';
+    _showAssetDialog();
+  }
+
+  void _showAssetDialog({Map<String, dynamic>? existing}) {
+    final nameCtrl =
+        TextEditingController(text: existing?['name'] as String? ?? '');
+    final valueCtrl = TextEditingController(
+        text: existing != null
+            ? (existing['value'] as num).toStringAsFixed(2)
+            : '');
     final categories = [
       'Property',
       'Vehicle',
@@ -144,11 +151,16 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
       'Credit Card',
       'Other Liability'
     ];
+    String selectedCategory = (existing?['category'] as String?) ?? 'Property';
+    if (!categories.contains(selectedCategory)) {
+      selectedCategory = 'Property';
+    }
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          title: const Text('Add Asset / Liability'),
+          title:
+              Text(existing == null ? 'Add Asset / Liability' : 'Edit Asset'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -185,16 +197,25 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                 final value =
                     double.tryParse(valueCtrl.text.replaceAll(',', ''));
                 if (name.isEmpty || value == null) return;
-                await DBService.insertNetWorthAsset({
-                  'name': name,
-                  'value': value,
-                  'category': selectedCategory,
-                  'date': DateTime.now().toIso8601String().substring(0, 10),
-                });
+                if (existing == null) {
+                  await DBService.insertNetWorthAsset({
+                    'name': name,
+                    'value': value,
+                    'category': selectedCategory,
+                    'date': DateTime.now().toIso8601String().substring(0, 10),
+                  });
+                } else {
+                  await DBService.updateNetWorthAsset({
+                    ...existing,
+                    'name': name,
+                    'value': value,
+                    'category': selectedCategory,
+                  });
+                }
                 if (ctx.mounted) Navigator.pop(ctx);
                 await _load();
               },
-              child: const Text('Add'),
+              child: Text(existing == null ? 'Add' : 'Save'),
             ),
           ],
         ),
@@ -328,11 +349,10 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                         value: (g['current_amount'] as num? ?? 0).toDouble(),
                         color: Colors.green,
                       )),
-                  ..._manualAssets.map((e) => _EntryTile(
-                        name: e['name'] as String,
-                        subtitle: e['category'] as String,
-                        value: (e['value'] as num).toDouble(),
+                  ..._manualAssets.map((e) => _AssetExpansionTile(
+                        entry: e,
                         color: Colors.green,
+                        onEdit: () => _showAssetDialog(existing: e),
                         onDelete: () async {
                           await DBService.deleteNetWorthAsset(e['id'] as int);
                           await _load();
@@ -351,11 +371,10 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                       value: _totalDebtsOwed,
                       color: Colors.red,
                     ),
-                  ..._manualLiabilities.map((e) => _EntryTile(
-                        name: e['name'] as String,
-                        subtitle: e['category'] as String,
-                        value: (e['value'] as num).toDouble(),
+                  ..._manualLiabilities.map((e) => _AssetExpansionTile(
+                        entry: e,
                         color: Colors.red,
+                        onEdit: () => _showAssetDialog(existing: e),
                         onDelete: () async {
                           await DBService.deleteNetWorthAsset(e['id'] as int);
                           await _load();
@@ -451,6 +470,129 @@ class _EntryTile extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// N-3: Expansion tile for manual assets/liabilities showing value history.
+class _AssetExpansionTile extends StatefulWidget {
+  final Map<String, dynamic> entry;
+  final Color color;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  const _AssetExpansionTile({
+    required this.entry,
+    required this.color,
+    this.onEdit,
+    this.onDelete,
+  });
+  @override
+  State<_AssetExpansionTile> createState() => _AssetExpansionTileState();
+}
+
+class _AssetExpansionTileState extends State<_AssetExpansionTile> {
+  List<Map<String, dynamic>>? _history;
+  bool _expanded = false;
+
+  Future<void> _loadHistory() async {
+    final h = await DBService.getAssetValueHistory(widget.entry['id'] as int);
+    if (mounted) setState(() => _history = h);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = NumberFormat('#,##0.00', 'en_PH');
+    final name = widget.entry['name'] as String;
+    final subtitle = widget.entry['category'] as String;
+    final value = (widget.entry['value'] as num).toDouble();
+    return ExpansionTile(
+      tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+      childrenPadding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+      title: Text(name, style: const TextStyle(fontSize: 14)),
+      subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('₱${fmt.format(value)}',
+              style:
+                  TextStyle(color: widget.color, fontWeight: FontWeight.bold)),
+          if (widget.onEdit != null)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              onPressed: widget.onEdit,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              tooltip: 'Edit',
+            ),
+          if (widget.onDelete != null)
+            IconButton(
+              icon: const Icon(Icons.delete_outline, size: 16),
+              onPressed: widget.onDelete,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              tooltip: 'Delete',
+            ),
+        ],
+      ),
+      onExpansionChanged: (expanded) {
+        setState(() => _expanded = expanded);
+        if (expanded && _history == null) _loadHistory();
+      },
+      children: [
+        if (!_expanded)
+          const SizedBox()
+        else if (_history == null)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else if (_history!.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('No value changes recorded yet.',
+                style: TextStyle(fontSize: 12, color: Colors.grey)),
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Value History',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey)),
+              const SizedBox(height: 4),
+              ..._history!.map((h) {
+                final oldV = (h['old_value'] as num).toDouble();
+                final newV = (h['new_value'] as num).toDouble();
+                final diff = newV - oldV;
+                final changedAt = (h['changed_at'] as String).substring(0, 10);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Icon(
+                        diff >= 0 ? Icons.trending_up : Icons.trending_down,
+                        size: 14,
+                        color: diff >= 0 ? Colors.green : Colors.red,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          '₱${fmt.format(oldV)} → ₱${fmt.format(newV)}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      Text(changedAt,
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.grey)),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+      ],
     );
   }
 }
