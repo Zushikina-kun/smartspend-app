@@ -55,7 +55,7 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
         .where((e) => (e['category'] as String).toLowerCase() == 'snapshot')
         .toList()
         .reversed
-        .take(6)
+        .take(12)
         .toList()
         .reversed
         .toList();
@@ -95,10 +95,13 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
     final totalLiabilities =
         debtsOwed + manualLiabilityTotal + installmentLiabilities;
 
-    // Monthly snapshot: save on 1st of month if not yet saved
+    // N-1: Monthly snapshot — save on first open of a new calendar month.
+    // Uses last_snapshot_month setting instead of today.day == 1 so it fires
+    // on the first time the screen is opened in any month, not just the 1st.
     final today = DateTime.now();
-    if (today.day == 1) {
-      final thisMonthKey = DateFormat('yyyy-MM').format(today);
+    final thisMonthKey = DateFormat('yyyy-MM').format(today);
+    final lastSnapshotMonth = await DBService.getSetting('last_snapshot_month');
+    if (lastSnapshotMonth != thisMonthKey) {
       final alreadySaved = allEntries.any((e) =>
           (e['category'] as String).toLowerCase() == 'snapshot' &&
           (e['date'] as String).startsWith(thisMonthKey));
@@ -110,6 +113,7 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
           'date': today.toIso8601String().substring(0, 10),
         });
       }
+      await DBService.setSetting('last_snapshot_month', thisMonthKey);
     }
 
     if (mounted) {
