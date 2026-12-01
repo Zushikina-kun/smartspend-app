@@ -4213,7 +4213,7 @@ class _AIScreenState extends State<AIScreen> {
                           ? Colors.red
                           : Theme.of(context).colorScheme.primary,
                     ),
-                    onPressed: _sending
+                    onPressed: _sending || !_contextLoaded
                         ? null
                         : (_isListening
                             ? _voiceService.stop
@@ -4256,14 +4256,16 @@ class _AIScreenState extends State<AIScreen> {
                           keyboardType: TextInputType.multiline,
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) {
-                            if (!_sending) _send();
+                            if (!_sending && _contextLoaded) _send();
                           },
                           decoration: InputDecoration(
                             hintText: _isListening
                                 ? "Listening..."
                                 : _sending
                                     ? "Peso is thinking…"
-                                    : "Type or say what you spent…",
+                                    : !_contextLoaded
+                                        ? "Loading context…"
+                                        : "Type or say what you spent…",
                             border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(24)),
                             contentPadding: const EdgeInsets.symmetric(
@@ -4276,7 +4278,7 @@ class _AIScreenState extends State<AIScreen> {
                   const SizedBox(width: 6),
                   // Send button — disabled while sending to prevent duplicates
                   IconButton.filled(
-                    onPressed: _sending ? null : _send,
+                    onPressed: (_sending || !_contextLoaded) ? null : _send,
                     icon: const Icon(Icons.send_rounded, size: 20),
                     style: IconButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
