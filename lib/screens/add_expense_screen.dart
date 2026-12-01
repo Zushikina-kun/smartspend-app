@@ -92,6 +92,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   // Each entry: {category, amount, payment_method, notes}
   final List<Map<String, dynamic>> _splits = [];
 
+  // ── B-4: BACKDATE WARNING ─────────────────────────────────────────────────
+  // Non-null = show info banner below the date picker
+  String? _backdateWarning;
+
   @override
   void initState() {
     super.initState();
@@ -112,6 +116,56 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _analyzeAndPreview());
     } else if (widget.startWithVoice) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _startVoice());
+    }
+  }
+
+  /// B-4: Check whether the currently selected date + category should show
+  /// the "this backdated expense counts toward your budget" banner.
+  /// Conditions: date > 7 days ago AND still in the current calendar month
+  /// AND the user has a budget for the selected category.
+  Future<void> _checkBackdateWarning() async {
+    final now = DateTime.now();
+    final expDate = DateTime.tryParse(_selectedDate);
+    if (expDate == null) {
+      if (mounted) setState(() => _backdateWarning = null);
+      return;
+    }
+    final daysDiff = now.difference(expDate).inDays;
+    final sameMonth = expDate.year == now.year && expDate.month == now.month;
+    if (daysDiff <= 7 || !sameMonth) {
+      if (mounted) setState(() => _backdateWarning = null);
+      return;
+    }
+    // Check whether there is a budget for this category
+    try {
+      final budgets = await DBService.getBudgets();
+      final hasBudget =
+          budgets.any((b) => b.category == _selectedCategory && b.amount > 0);
+      if (!hasBudget) {
+        if (mounted) setState(() => _backdateWarning = null);
+        return;
+      }
+      final monthName = const [
+        '',
+        'January',
+        'February',
+        'March',
+        'April',
+        'May',
+        'June',
+        'July',
+        'August',
+        'September',
+        'October',
+        'November',
+        'December'
+      ][now.month];
+      if (mounted) {
+        setState(() => _backdateWarning =
+            'This backdated expense will count toward your $_selectedCategory budget for $monthName.');
+      }
+    } catch (_) {
+      if (mounted) setState(() => _backdateWarning = null);
     }
   }
 
@@ -426,6 +480,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           _statusText = "";
           _suggestedCategory = null; // AI handled it
         });
+        _checkBackdateWarning();
       }
     } catch (e) {
       if (mounted) {
@@ -1404,7 +1459,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     return ChoiceChip(
                       label: Text(c.$1, style: const TextStyle(fontSize: 12)),
                       selected: selected,
-                      onSelected: (_) => setState(() => _selectedDate = c.$2),
+                      onSelected: (_) {
+                        setState(() => _selectedDate = c.$2);
+                        _checkBackdateWarning();
+                      },
                       selectedColor: Theme.of(context)
                           .colorScheme
                           .primary
@@ -1431,6 +1489,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       if (picked != null) {
                         setState(() => _selectedDate =
                             picked.toIso8601String().substring(0, 10));
+                        _checkBackdateWarning();
                       }
                     },
                   ),
@@ -1438,6 +1497,34 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               );
             }),
             const SizedBox(height: 12),
+
+            // B-4: Backdate info banner — only shown when date is >7 days ago
+            // but still in the current calendar month and there is a budget for
+            // the selected category.
+            if (_backdateWarning != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.info_outline,
+                        size: 15, color: Colors.blueGrey),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _backdateWarning!,
+                        style: const TextStyle(
+                            fontSize: 12, color: Colors.blueGrey),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => setState(() => _backdateWarning = null),
+                      child: const Icon(Icons.close,
+                          size: 14, color: Colors.blueGrey),
+                    ),
+                  ],
+                ),
+              ),
 
             TextField(
               controller: _itemNameCtrl,
@@ -1651,6 +1738,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               onChanged: (v) => setState(() {
                 _selectedCategory = v!;
                 _suggestedCategory = null;
+                _checkBackdateWarning();
               }),
             ),
             // ── CATEGORY BUDGET PROGRESS ─────────────────────────────────
