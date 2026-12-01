@@ -1,6 +1,6 @@
 # SmartSpend App — Complete Handoff Manual
 
-**Version:** 3.5.8+136  
+**Version:** 3.5.9+137  
 **Date:** Current  
 **Authors:** Lucid Frame — Lorma Colleges CCSE, BSIT  
 **Package:** `com.lucidframe.smartspend_app`
@@ -11,7 +11,7 @@
 
 SmartSpend is a Filipino-first personal finance Android app built with Flutter. It combines offline SQLite storage with cloud sync (Firebase Firestore), multi-provider AI (up to 19 models across 6 providers), on-device OCR, voice input, and a rich feature set tailored to Philippine financial life: BIR tax deadlines, government contributions (SSS, PhilHealth, Pag-IBIG, LTO), OFW remittance tracking, paluwagan (ROSCA) groups, GCash/Maya SMS parsing, Philippine bank comparison, and peso-centric budget advice from an in-app mascot named Peso.
 
-The app is at v3.5.8+136 — a major sprint that shipped 17 "critical/high" audit fixes on top of the v3.5.5 localization release. Those fixes include: expense soft-delete with 30-day recycle bin, flexible installment payment schedules with overpayment credit carry-forward, wallet audit/integrity checks with biometric lock on balance edits, taxpayer-type-aware BIR deadlines (non-VAT / VAT / professional / mixed-income), tax filing history, income-to-wallet allocation, round-up contribution reversal on expense delete, budget rollover auto-application, and phone OTP + email verification flows.
+The app is at v3.5.9+137 — a Next Sprint release that ships 13 new features (recurring skip/pause, biweekly/quarterly/every-N-days frequencies, recurring execution history, net-worth monthly snapshots on any new-month open, 12-month net-worth chart, asset value history with sparkline, analytics year-over-year comparison, savings goal monthly targets with auto-remind, price spike notifications, debt payment history per card, expense field-level audit trail, expense splits, and flexible budget periods) plus 14 consistency bug fixes and investment price-history/live-refresh via phisix-api3 and CoinGecko.
 
 The AI subsystem routes every request through a 15-step ordered fallback chain: OpenRouter free models → Gemini (if key provided) → Groq free models → Cerebras. All keys are stored in Firebase Remote Config; the codebase carries compile-time fallbacks for Groq and Cerebras only. The Financial Health Score (FHS) is a 4-component (25 pts each) local formula covering savings rate, overspend control, budget adherence, and logging consistency. No PII leaves the device via analytics; Firebase Analytics logs only model IDs and boolean success flags.
 
@@ -159,19 +159,19 @@ Scoring tiers:
 | BankImportScreen | `bank_import_screen.dart` | CSV/text bank statement import with AI normalization |
 | AiScreen | `ai_screen.dart` | AI chat with Peso — expense logging, advice, queries; session summary card |
 | ChatHistoryScreen | `chat_history_screen.dart` | Multi-session chat archive |
-| AnalyticsScreen | `analytics_screen.dart` | Spending charts (weekly/monthly/yearly/custom), category breakdown, CSV export |
+| AnalyticsScreen | `analytics_screen.dart` | Spending charts (weekly/monthly/yearly/custom), category breakdown, CSV export, year-over-year comparison mode (v3.5.9) |
 | InsightsScreen | `insights_screen.dart` | AI-generated spending insights |
 | ForecastScreen | `forecast_screen.dart` | 30-day cash flow forecast |
 | HeatmapScreen | `heatmap_screen.dart` | Calendar spending heatmap |
-| BudgetScreen | `budget_screen.dart` | Per-category budgets, rollover credit, payday-cycle mode |
+| BudgetScreen | `budget_screen.dart` | Per-category budgets, rollover credit, payday-cycle mode, flexible periods (weekly/biweekly/daily) (v3.5.9) |
 | IncomeScreen | `income_screen.dart` | Income log with edit, wallet-allocation split, history |
-| RecurringScreen | `recurring_screen.dart` | Recurring bills/income with multi-month catch-up |
-| DebtScreen | `debt_screen.dart` | Debt tracker (owe/lent) + installment plans with variable payment schedules |
+| RecurringScreen | `recurring_screen.dart` | Recurring bills/income with multi-month catch-up, skip/pause per period, biweekly/quarterly/every-N-days frequencies, execution history log per card (v3.5.9) |
+| DebtScreen | `debt_screen.dart` | Debt tracker (owe/lent) + installment plans with variable payment schedules; individual payment history per card with running total (v3.5.9) |
 | DebtPayoffScreen | `debt_payoff_screen.dart` | Avalanche vs snowball payoff simulation |
 | DebtCalculatorScreen | `debt_calculator_screen.dart` | Standalone loan/interest calculator |
-| SavingsGoalsScreen | `savings_goals_screen.dart` | Goal tracker with round-up savings, animated progress |
-| InvestmentScreen | `investment_screen.dart` | Portfolio tracker — stocks/UITF/crypto PnL |
-| NetWorthScreen | `net_worth_screen.dart` | Assets + liabilities (includes installment plans) = net worth |
+| SavingsGoalsScreen | `savings_goals_screen.dart` | Goal tracker with round-up savings, animated progress, monthly contribution target with behind-schedule indicator and auto-remind notification (v3.5.9) |
+| InvestmentScreen | `investment_screen.dart` | Portfolio tracker — stocks/UITF/crypto PnL; price history chart; PSE/CoinGecko live refresh (v3.5.9) |
+| NetWorthScreen | `net_worth_screen.dart` | Assets + liabilities (includes installment plans) = net worth; 12-month chart history; snapshots on any new-month open; asset value sparklines (v3.5.9) |
 | TaxScreen | `tax_screen.dart` | BIR deadlines by taxpayer type, income tax estimator, filing history |
 | GovContributionsScreen | `gov_contributions_screen.dart` | SSS/PhilHealth/Pag-IBIG YTD summary + estimator |
 | SssScreen | `egov/sss_screen.dart` | Detailed SSS contributions with pension estimator |
@@ -180,7 +180,7 @@ Scoring tiers:
 | OFW RemittanceScreen | `ofw/remittance_screen.dart` | Remittance log with FX conversion (USD/SAR/AED/SGD/HKD) |
 | BalikbayanTrackerScreen | `ofw/balikbayan_tracker_screen.dart` | Balikbayan box tracker |
 | PalawaganScreen | `paluwagan_screen.dart` | ROSCA group tracker with round rotation |
-| PriceIntelligenceScreen | `price_intelligence_screen.dart` | Per-product price history, trend charts, best-deal finder, manual entry |
+| PriceIntelligenceScreen | `price_intelligence_screen.dart` | Per-product price history, trend charts, best-deal finder, manual entry, price spike notifications (v3.5.9) |
 | BankComparisonScreen | `bank_comparison_screen.dart` | PH bank interest rates/features comparison |
 | PcaCalculatorScreen | `pca_calculator_screen.dart` | Per-capita allocation calculator |
 | CurrencyScreen | `currency_screen.dart` | 57-currency FX converter (live rates) |
@@ -354,6 +354,12 @@ Used by `PsaService` (source='psa', TTL 30 days) and `DoeService` (source='doe',
 | `wallet_history` | Every wallet balance change with source |
 | `scan_history` | Barcode scan log |
 | `mood_log` | Daily mood check-ins (`date` UNIQUE, `mood_score`, `note`) |
+| `expense_edit_history` | Field-level audit trail for expense edits — `expense_id`, `field_name`, `old_value`, `new_value`, `changed_at` (v3.5.9) |
+| `expense_splits` | Expense split lines — `expense_id`, `category`, `payment_method`, `amount`, `note` (v3.5.9) |
+| `investment_price_history` | Historical price points per investment — `investment_id`, `price`, `recorded_at`, `source` (v3.5.9) |
+| `debt_payments` | Individual debt payment ledger — `debt_id`, `amount`, `payment_date`, `notes`, `running_total` (v3.5.9) |
+| `recurring_log` | Execution log per recurring rule — `recurring_id`, `expense_id`, `executed_at`, `status` (v3.5.9) |
+| `asset_value_history` | Per-asset value history — `asset_id`, `value`, `recorded_at` (v3.5.9) |
 
 ### Lookup / Config Tables
 
@@ -690,40 +696,82 @@ Graduated brackets (TRAIN Law):
 
 ## Known Remaining Work
 
-These items were audited but NOT shipped in v3.5.8. They come from `.agents/tasks/feature-audit/comprehensive-audit.md`.
+These items were NOT shipped in v3.5.9. All 13 Next Sprint features and backlog items B-4, A-2, and PAL-1 from the v3.5.8 audit were delivered in v3.5.9.
 
-### Next Sprint — Medium effort items
+### Remaining — Medium effort
 
-| # | Gap | Feature | Issue |
-|---|-----|---------|-------|
-| R-1 | Recurring | No skip/pause per period; limited frequency options (no biweekly, quarterly, every-N-days) | High severity |
-| A-1 | Analytics | No year-over-year comparison mode (same month last year) | Medium |
-| G-2 | Goals | No scheduled monthly contribution target / auto-log | Medium |
-| R-2 | Recurring | No execution history table (recurring_log) linking recurring entries to their generated expenses | Medium |
-| N-1 | Net Worth | Monthly snapshot gated to 1st — if app not opened on 1st, no snapshot | Medium |
-| N-3 | Net Worth | Asset value changes not tracked historically (manual edit overwrites, no history) | Medium |
-| P-2 | Prices | Price alert has no background notification — fires only on screen open | Medium |
-| D-2 | Debt | Debt payment history not persisted per individual payment | Medium |
-| E-3 | Expenses | No field-level edit history / audit trail for expense edits | Medium |
-| B-1 | Budgets | Strictly monthly — no weekly or custom-period budgets | Medium |
-| E-2 | Expenses | No expense split across categories/payment methods (one receipt = three entries problem) | High, Large effort |
-| B-2 | Budgets | No sub-category budget hierarchy (Food → Groceries + Dining Out) | Medium, Large effort |
-| INV-1 | Investments | Manual-only price updates, no price history table | Medium, Large effort |
-
-### Backlog — Low severity
-
-| # | Gap | Feature | Issue |
-|---|-----|---------|-------|
-| B-4 | Budgets | No warning when backdating expense affects current budget period |
-| A-2 | Analytics | Category comparison baseline not configurable (3-month avg, YoY dropdown) |
-| PAL-1 | Paluwagan | Fixed contribution per round — no per-member variable amounts |
+| # | Area | Feature | Notes |
+|---|------|---------|-------|
+| B-2 | Budgets | Sub-category budget hierarchy (Food → Groceries + Dining Out) | Large effort |
 
 ### Architecture Gaps (not in audit, inferred)
 
 - **SMS MethodChannel not wired:** `SmsParserService` and `NotificationListenerService` are hidden behind `kDebugMode` because the Android-side MethodChannel (`com.smartspend/sms`) is not implemented in `MainActivity.kt`. When ready to ship, implement the MethodChannel, remove the debug gate, and enable the SMS Auto-sync toggle in Settings.
 - **RevenueCat not integrated:** `ProService` returns `isPro=true` for everyone. The freemium gates planned for v4.0 (RevenueCat SDK, `ProGate` widget) are not implemented.
 - **App Check enforcement:** App Check is in monitoring/debug mode. Before Play Store submission, switch to `PlayIntegrityProvider` in `main.dart` and register the release SHA-256 in Firebase Console.
-- **Investment live prices:** `investments.current_price` is manually updated. No background price feed exists; `InvestmentScreen` shows gain/loss against a potentially stale manual price.
+- **Play Store submission:** The app is not yet submitted to Google Play. The AAB is built by CI on every `v*.*.*` tag; the submission step is manual.
+- **On-device LLM:** Local AI mode (Ollama/LM Studio) works over LAN but a fully on-device model (e.g., Gemma 3B via MediaPipe LLM Inference) is not yet bundled.
+- **Full OCR on web:** Google ML Kit is Android-only; the Flutter Web build falls back to plain-text paste for receipts.
+- **Ilocano localization:** Only English, Tagalog, and Cebuano are currently supported.
+
+---
+
+## Recent Changes (v3.5.8 → v3.5.9)
+
+**Version:** 3.5.8+136 → 3.5.9+137
+
+### New Features (v3.5.9)
+
+**Recurring:**
+- Skip/pause individual recurring entries per period without deleting the rule.
+- New frequencies: `biweekly`, `quarterly`, `every_n_days`.
+- Execution history log (`recurring_log` table): every generated expense linked back to its recurring rule; history sheet per card.
+
+**Net Worth:**
+- Monthly snapshot now triggers on first open of any new month (not locked to the 1st).
+- 12-month chart history rendered from stored snapshots.
+- Asset value history tracked in `asset_value_history` table; each asset card shows a sparkline.
+
+**Analytics:**
+- Year-over-year comparison mode: grouped bar chart showing this year vs last year by month.
+
+**Savings Goals:**
+- Monthly contribution target field (`monthly_target`); behind-schedule indicator on goal card.
+- Auto-remind notification fires when monthly target is not met.
+
+**Price Intelligence:**
+- Price spike notification after expense scan: configurable threshold (5–50%); fires via `NotificationService` when scanned price exceeds last known price by more than the threshold.
+
+**Debt Tracker:**
+- Individual payment history per debt card (`debt_payments` table) with running total; viewable in a history sheet.
+
+**Expenses:**
+- Field-level edit audit trail (`expense_edit_history` table): every field change recorded with old/new value and timestamp.
+- Split across categories/payment methods (`expense_splits` table): one receipt → multiple line items.
+
+**Budgets:**
+- Period flexibility: weekly, biweekly, and daily periods supported alongside monthly in `BudgetScreen` and `ScoreService`.
+
+**Investments:**
+- Price history table (`investment_price_history`): stores historical price points per investment.
+- PSE stocks refresh via phisix-api3; CoinGecko crypto refresh with correct slugs (BTC→bitcoin, etc.).
+
+### Bug Fixes (v3.5.9)
+
+- Goals currency formatting consistency: `₱23,000.00` not `₱23000.00`.
+- Debt-to-income now includes installment plan monthly obligations.
+- Clipboard "pasted" toast deferred until AI tab is actually opened.
+- Income/Allowance label unified across all screens.
+- Daily allowance shows daily amount (not monthly equivalent).
+- FHS vs FMS distinction clarified with subtitles on both cards.
+- Tour text updated from 14 to 17 built-in budget categories.
+- Import screen hint corrected ("Scan" not "Camera button").
+- 50/30/20 and Want/Need cards show classification method notes.
+- Bank rate figures have "as of Nov 2026" disclaimers.
+- FMS goal tracking reason text clarified.
+- Expense splits batch-loaded (single DB query, not per-row).
+- CoinGecko API uses correct slugs; previous slugs returned 404s.
+- Orphaned `expense_edit_history` and `expense_splits` rows deleted when parent expense is deleted.
 
 ---
 
@@ -839,4 +887,4 @@ For Google Sign-In on a new dev machine, generate your debug SHA-1 and add it in
 
 ---
 
-*Last updated: v3.5.8+136 — Lucid Frame / Lorma Colleges CCSE*
+*Last updated: v3.5.9+137 — Lucid Frame / Lorma Colleges CCSE*

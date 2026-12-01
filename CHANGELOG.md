@@ -2,6 +2,45 @@
 
 All notable changes to SmartSpend are documented here.
 
+## [3.5.9] - 2026-11-24
+
+### Added (Next Sprint — 13 features)
+- **Recurring skip/pause per period**: individual entries can be skipped or paused for a specific period without deleting the recurring rule.
+- **Recurring: biweekly / quarterly / every-N-days frequencies**: `RecurringScreen` and `RecurringHelper` now support `biweekly`, `quarterly`, and `every_n_days` frequency options in addition to `monthly` and `weekly`.
+- **Recurring execution history log** (`recurring_log` table): every generated expense is linked back to its recurring rule; history viewable per card.
+- **Net worth: snapshot triggers on first open of any new month** (not just 1st): `NetWorthScreen` detects month boundary on open and writes a snapshot even if the user skipped the 1st.
+- **Net worth: 12-month chart history**: `NetWorthScreen` chart now plots the last 12 monthly snapshots.
+- **Asset value history with sparkline** (`asset_value_history` table): every manual asset-value edit is recorded; each asset card shows a mini sparkline.
+- **Analytics: year-over-year comparison mode**: grouped bar chart showing this year vs last year by month; accessible via period selector in `AnalyticsScreen`.
+- **Savings goals: monthly contribution target**: each goal now accepts a `monthly_target` amount; a behind-schedule indicator appears when the month's contributions fall short; auto-remind notification fires when the target is missed.
+- **Price Intelligence: price spike notification** after expense scan: configurable threshold (5–50%); fires a local notification when a scanned price exceeds the last known price by more than the threshold.
+- **Debt tracker: individual payment history per card** (`debt_payments` table): each payment is recorded with amount, date, and running total; viewable in a history sheet per debt card.
+- **Expenses: field-level edit audit trail** (`expense_edit_history` table): every field change on an expense (amount, category, note, etc.) is recorded with old value, new value, timestamp, and acting user.
+- **Expenses: split across categories / payment methods** (`expense_splits` table): one receipt can be split into multiple line items with different categories or payment methods.
+- **Budgets: period flexibility** — weekly, biweekly, and daily budget periods supported alongside monthly in `BudgetScreen` and `ScoreService`.
+- **Investments: price history table** (`investment_price_history` table): stores historical price points per investment; `InvestmentScreen` chart uses this history.
+- **Investments: PSE stocks refresh** via phisix-api3 and **CoinGecko crypto refresh** (correct slugs: BTC→bitcoin, ETH→ethereum, etc.).
+
+### Fixed (14 consistency fixes)
+- **Goals currency formatting consistency**: all goal amounts now display as `₱23,000.00` (was `₱23000.00`).
+- **Debt-to-income ratio now includes installment plan monthly obligations** in the total debt service calculation.
+- **Clipboard "pasted" toast deferred**: toast no longer fires immediately on AI screen open; it now fires only after the AI tab is actually opened and the pasted text is consumed.
+- **Income / Allowance label consistency**: unified across all screens — context-aware label (Allowance for students/dependents, Income for employed users).
+- **Daily allowance shows daily amount**: Profile and Home cards now display the actual daily figure, not the monthly equivalent.
+- **FHS vs FMS distinction clarified**: both cards now carry subtitles explaining the difference (FHS = Financial Health Score, FMS = Financial Management Style).
+- **Tour updated from 14 to 17 built-in budget categories**: `FeatureTour` text corrected.
+- **Import screen hint corrected**: hint text changed from "Camera button" to "Scan" to match the actual UI label.
+- **50/30/20 and Want/Need cards**: both now show a classification method note explaining how categories are assigned to Needs vs Wants.
+- **Bank rate figures have "as of Nov 2026" disclaimers**: `BankComparisonScreen` rate table footnotes updated.
+- **FMS goal tracking reason text clarified**: the auto-generated reason string in FMS cards is now plain-language and unambiguous.
+- **Expense splits batch-loaded**: `EditExpenseScreen` and `TransactionsScreen` load split rows in a single DB query instead of one per row.
+- **CoinGecko crypto API uses correct slugs**: `BTC` → `bitcoin`, `ETH` → `ethereum`, `ADA` → `cardano`, etc.; previous slugs returned 404s.
+- **Orphaned audit-trail and split rows deleted when expense is deleted**: `DBService.deleteExpense()` now cascades to `expense_edit_history` and `expense_splits`.
+
+### Changed
+- **README**: version bumped to v3.5.8, AI model count updated to 19, currency count updated to 34+.
+- **Website**: defense banner updated; changelog entries through v3.5.8 added; provider count corrected to 5.
+
 ## [3.5.8] - 2026-11-23
 
 ### Added
