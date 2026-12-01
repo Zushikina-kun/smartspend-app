@@ -285,6 +285,7 @@ class _DebtScreenState extends State<DebtScreen>
               final person = debt['person'] as String? ?? '';
               final type = debt['type'] as String? ?? 'owe';
               final now = DateTime.now();
+              int? expenseId;
               if (type == 'owe') {
                 // Money going out — log as expense
                 await DBService.insertExpense({
@@ -299,12 +300,121 @@ class _DebtScreenState extends State<DebtScreen>
                   'confidence_score': 1.0,
                 });
               }
+              // D-2: insert payment into debt_payments history
+              await DBService.insertDebtPayment(
+                debtId: debt['id'] as int,
+                amount: paid,
+                date: now.toIso8601String().substring(0, 10),
+                notes: 'Payment to $person ($title)',
+                expenseId: expenseId,
+              );
               if (mounted) Navigator.pop(context);
               _load();
             },
             child: const Text("Record"),
           ),
         ],
+      ),
+    );
+  }
+
+  // D-2: Show payment history bottom sheet for a debt
+  void _showPaymentHistory(Map<String, dynamic> debt) async {
+    final payments = await DBService.getDebtPayments(debt['id'] as int);
+    if (!mounted) return;
+    final cs = Theme.of(context).colorScheme;
+    final fmt = NumberFormat('#,##0.00');
+    final totalPaid = payments.fold<double>(
+        0, (s, p) => s + ((p['amount'] as num?)?.toDouble() ?? 0));
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      isScrollControlled: true,
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.5,
+        minChildSize: 0.3,
+        maxChildSize: 0.85,
+        expand: false,
+        builder: (_, scrollCtrl) => Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${debt['title']} — History',
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          '${payments.length} payment${payments.length == 1 ? '' : 's'}',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurface.withValues(alpha: 0.5)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(),
+            Expanded(
+              child: payments.isEmpty
+                  ? Center(
+                      child: Text('No payments recorded yet',
+                          style: TextStyle(color: Colors.grey[400])))
+                  : ListView.builder(
+                      controller: scrollCtrl,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: payments.length,
+                      itemBuilder: (_, i) {
+                        final p = payments[i];
+                        final amount = (p['amount'] as num?)?.toDouble() ?? 0;
+                        final date = p['date'] as String? ?? '';
+                        final notes = p['notes'] as String? ?? '';
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const CircleAvatar(
+                            radius: 18,
+                            backgroundColor: Colors.green,
+                            child: Icon(Icons.payment,
+                                color: Colors.white, size: 16),
+                          ),
+                          title: Text('₱${fmt.format(amount)}',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text(
+                            notes.isNotEmpty ? '$date · $notes' : date,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            // Running total
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              color: cs.surfaceContainerHighest,
+              child: Text(
+                'Total paid: ₱${fmt.format(totalPaid)}',
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -435,6 +545,16 @@ class _DebtScreenState extends State<DebtScreen>
                                     onPressed: () => _markPayment(d),
                                     child: const Text("Pay"),
                                   ),
+                                // D-2: History button
+                                IconButton(
+                                  icon: const Icon(Icons.history,
+                                      size: 16, color: Colors.blueGrey),
+                                  onPressed: () => _showPaymentHistory(d),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  tooltip: "Payment history",
+                                ),
+                                const SizedBox(width: 4),
                                 IconButton(
                                   icon: const Icon(Icons.edit, size: 16),
                                   onPressed: () => _showAddDialog(existing: d),
