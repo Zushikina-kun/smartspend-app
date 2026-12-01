@@ -108,6 +108,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   List<dynamic> _glanceBudgets = []; // full budget list for category breakdown
 
+  // A-2: Category comparison baseline
+  // 0 = vs Last Month (default), 1 = vs 3-Month Average, 2 = vs Same Month Last Year
+  int _catComparisonBaseline = 0;
+  List<Expense> _allExpenses =
+      []; // unfiltered; needed for A-2 baseline computations
+
   // CC-1: Custom category assignments for 50/30/20
   Set<String> _customNeedsCats = {};
   Set<String> _customWantsCats = {};
@@ -257,6 +263,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
     setState(() {
       _expenses = expenses;
+      _allExpenses =
+          allExpenses; // A-2: keep unfiltered for baseline computations
       // Always compute this-month expenses independently of period filter
       // Used by 50/30/20, Wants vs Needs, and Allowance Overview
       final currentMonthKey =
@@ -1551,7 +1559,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
                       const SizedBox(height: 8),
 
-                      // D7: This month vs last month comparison by category
+                      // D7: This month vs configurable baseline (A-2)
                       if (_chartPeriod == 'all' ||
                           _chartPeriod == 'monthly') ...[
                         Builder(builder: (context) {
@@ -1565,22 +1573,120 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   (thisMonthCats[e.category] ?? 0) + e.amount;
                             }
                           }
+
+                          // A-2: Compute baseline category totals based on selection
+                          Map<String, double> baselineCats;
+                          String baselineLabel;
+                          switch (_catComparisonBaseline) {
+                            case 1: // 3-month average
+                              baselineLabel = '3-Mo Avg';
+                              final m3 = <String, Map<String, double>>{};
+                              for (var offset = 1; offset <= 3; offset++) {
+                                final mo =
+                                    DateTime(now.year, now.month - offset);
+                                final key =
+                                    "${mo.year}-${mo.month.toString().padLeft(2, '0')}";
+                                for (final e in _allExpenses) {
+                                  if (e.date.startsWith(key)) {
+                                    m3.putIfAbsent(e.category, () => {})[key] =
+                                        ((m3[e.category]?[key] ?? 0) +
+                                            e.amount);
+                                  }
+                                }
+                              }
+                              // average each category over 3 months
+                              final allCatsFor3Mo = m3.keys.toSet();
+                              baselineCats = {
+                                for (final c in allCatsFor3Mo)
+                                  c: m3[c]!.values.fold(0.0, (s, v) => s + v) /
+                                      3
+                              };
+                              break;
+                            case 2: // same month last year
+                              baselineLabel = 'Last Year';
+                              final lyKey =
+                                  "${now.year - 1}-${now.month.toString().padLeft(2, '0')}";
+                              baselineCats = {};
+                              for (final e in _allExpenses) {
+                                if (e.date.startsWith(lyKey)) {
+                                  baselineCats[e.category] =
+                                      (baselineCats[e.category] ?? 0) +
+                                          e.amount;
+                                }
+                              }
+                              break;
+                            default: // last month
+                              baselineLabel = 'Last Month';
+                              baselineCats = _lastMonthCategoryTotals;
+                          }
+
                           final allCats = {
                             ...thisMonthCats.keys,
-                            ..._lastMonthCategoryTotals.keys
+                            ...baselineCats.keys
                           }.toList()
                             ..sort();
-                          if (allCats.isEmpty ||
-                              _lastMonthCategoryTotals.isEmpty) {
+                          if (allCats.isEmpty || baselineCats.isEmpty) {
                             return const SizedBox.shrink();
                           }
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text("This Month vs Last Month",
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold)),
+                              Row(
+                                children: [
+                                  const Expanded(
+                                    child: Text("This Month vs Baseline",
+                                        style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold)),
+                                  ),
+                                  // A-2: Baseline selector
+                                  PopupMenuButton<int>(
+                                    initialValue: _catComparisonBaseline,
+                                    tooltip: 'Change baseline',
+                                    onSelected: (v) => setState(
+                                        () => _catComparisonBaseline = v),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        border: Border.all(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .outline
+                                                .withValues(alpha: 0.4)),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'vs $baselineLabel',
+                                            style:
+                                                const TextStyle(fontSize: 11),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          const Icon(Icons.arrow_drop_down,
+                                              size: 16),
+                                        ],
+                                      ),
+                                    ),
+                                    itemBuilder: (_) => [
+                                      const PopupMenuItem(
+                                          value: 0,
+                                          child: Text('vs Last Month',
+                                              style: TextStyle(fontSize: 13))),
+                                      const PopupMenuItem(
+                                          value: 1,
+                                          child: Text('vs 3-Month Average',
+                                              style: TextStyle(fontSize: 13))),
+                                      const PopupMenuItem(
+                                          value: 2,
+                                          child: Text('vs Same Month Last Year',
+                                              style: TextStyle(fontSize: 13))),
+                                    ],
+                                  ),
+                                ],
+                              ),
                               const SizedBox(height: 8),
                               Container(
                                 decoration: BoxDecoration(
@@ -1615,7 +1721,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                           ),
                                           SizedBox(
                                             width: 80,
-                                            child: Text("Last Month",
+                                            child: Text(baselineLabel,
                                                 textAlign: TextAlign.right,
                                                 style: const TextStyle(
                                                     fontSize: 11,
@@ -1630,9 +1736,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                       final i = entry.key;
                                       final cat = entry.value;
                                       final thisAmt = thisMonthCats[cat] ?? 0.0;
-                                      final lastAmt =
-                                          _lastMonthCategoryTotals[cat] ?? 0.0;
-                                      final diff = thisAmt - lastAmt;
+                                      final baseAmt = baselineCats[cat] ?? 0.0;
+                                      final diff = thisAmt - baseAmt;
                                       final up = diff > 0;
                                       return Column(
                                         children: [
@@ -1668,7 +1773,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                                   width: 80,
                                                   child: Text(
                                                     CurrencyService.format(
-                                                        lastAmt),
+                                                        baseAmt),
                                                     textAlign: TextAlign.right,
                                                     style: TextStyle(
                                                         fontSize: 12,
