@@ -416,6 +416,8 @@ class DBService {
       "ALTER TABLE recurring ADD COLUMN every_n_days_interval INTEGER DEFAULT 1",
       // B-1 — budget period flexibility
       "ALTER TABLE budgets ADD COLUMN period TEXT DEFAULT 'monthly'",
+      // PAL-1 — paluwagan per-member variable contributions
+      "ALTER TABLE paluwagan ADD COLUMN members_json TEXT",
     ];
     for (final sql in cols) {
       try {

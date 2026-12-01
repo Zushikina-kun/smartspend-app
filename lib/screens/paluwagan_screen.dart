@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
 import '../l10n/app_localizations.dart';
 import '../widgets/info_button.dart';
 import '../widgets/peso_mascot.dart';
@@ -54,6 +55,33 @@ class _PalawaganScreenState extends State<PalawaganScreen> {
         TextEditingController(text: existing?['members'] as String? ?? '');
     int currentRound = (existing?['current_round'] as int?) ?? 1;
 
+    // PAL-1: variable contributions
+    bool variableMode = false;
+    List<Map<String, dynamic>> memberRows = [];
+
+    // Parse existing members_json if present
+    final existingMembersJson = existing?['members_json'] as String?;
+    if (existingMembersJson != null && existingMembersJson.isNotEmpty) {
+      try {
+        final parsed = jsonDecode(existingMembersJson) as List<dynamic>;
+        memberRows = parsed
+            .map((m) => {
+                  'name': (m['name'] as String? ?? ''),
+                  'contribution':
+                      (m['contribution'] as num?)?.toDouble() ?? 0.0,
+                  'payout_round': (m['payout_round'] as int?) ?? 1,
+                })
+            .toList();
+        variableMode = true;
+      } catch (_) {}
+    }
+
+    if (memberRows.isEmpty) {
+      memberRows = [
+        {'name': '', 'contribution': 0.0, 'payout_round': 1}
+      ];
+    }
+
     showDialog(
       context: context,
       builder: (_) => StatefulBuilder(
@@ -72,26 +100,142 @@ class _PalawaganScreenState extends State<PalawaganScreen> {
                             isDense: true),
                       ),
                       const SizedBox(height: 10),
-                      TextField(
-                        controller: amtCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        decoration: const InputDecoration(
-                            labelText: "Contribution per round (₱)",
-                            border: OutlineInputBorder(),
-                            isDense: true),
+                      // PAL-1: variable contributions toggle
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text("Variable contributions",
+                                style: TextStyle(fontSize: 13)),
+                          ),
+                          Switch(
+                            value: variableMode,
+                            onChanged: (v) => setS(() => variableMode = v),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: membersCtrl,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: "Members (one per line, in payout order)",
-                          hintText: "Juan\nMaria\nPedro",
-                          border: OutlineInputBorder(),
-                          isDense: true,
+                      if (!variableMode) ...[
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: amtCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          decoration: const InputDecoration(
+                              labelText: "Contribution per round (₱)",
+                              border: OutlineInputBorder(),
+                              isDense: true),
                         ),
-                      ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: membersCtrl,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            labelText:
+                                "Members (one per line, in payout order)",
+                            hintText: "Juan\nMaria\nPedro",
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ] else ...[
+                        // PAL-1: per-member rows
+                        const SizedBox(height: 8),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text("Members",
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey)),
+                        ),
+                        const SizedBox(height: 6),
+                        ...memberRows.asMap().entries.map((entry) {
+                          final idx = entry.key;
+                          final row = entry.value;
+                          final nameC = TextEditingController(
+                              text: row['name'] as String? ?? '');
+                          final amtC = TextEditingController(
+                              text: (row['contribution'] as double?) != null &&
+                                      (row['contribution'] as double) > 0
+                                  ? (row['contribution'] as double)
+                                      .toStringAsFixed(0)
+                                  : '');
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: TextField(
+                                    controller: nameC,
+                                    decoration: InputDecoration(
+                                      labelText: "Member ${idx + 1}",
+                                      border: const OutlineInputBorder(),
+                                      isDense: true,
+                                    ),
+                                    onChanged: (v) =>
+                                        setS(() => row['name'] = v),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  flex: 2,
+                                  child: TextField(
+                                    controller: amtC,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                            decimal: true),
+                                    decoration: const InputDecoration(
+                                      labelText: "₱",
+                                      border: OutlineInputBorder(),
+                                      isDense: true,
+                                    ),
+                                    onChanged: (v) => setS(() =>
+                                        row['contribution'] =
+                                            double.tryParse(v) ?? 0.0),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                SizedBox(
+                                  width: 48,
+                                  child: TextField(
+                                    controller: TextEditingController(
+                                        text: (row['payout_round'] as int? ??
+                                                idx + 1)
+                                            .toString()),
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                      labelText: "Rd",
+                                      border: OutlineInputBorder(),
+                                      isDense: true,
+                                    ),
+                                    onChanged: (v) => setS(() =>
+                                        row['payout_round'] =
+                                            int.tryParse(v) ?? idx + 1),
+                                  ),
+                                ),
+                                if (memberRows.length > 1)
+                                  IconButton(
+                                    icon: const Icon(Icons.close, size: 16),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    onPressed: () =>
+                                        setS(() => memberRows.removeAt(idx)),
+                                  ),
+                              ],
+                            ),
+                          );
+                        }),
+                        TextButton.icon(
+                          icon: const Icon(Icons.add, size: 16),
+                          label: const Text("Add member",
+                              style: TextStyle(fontSize: 12)),
+                          onPressed: () => setS(() => memberRows.add({
+                                'name': '',
+                                'contribution': 0.0,
+                                'payout_round': memberRows.length + 1,
+                              })),
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       Row(children: [
                         const Text("Current round: ",
@@ -118,14 +262,37 @@ class _PalawaganScreenState extends State<PalawaganScreen> {
                   ElevatedButton(
                     onPressed: () async {
                       final name = nameCtrl.text.trim();
-                      final amt = double.tryParse(amtCtrl.text.trim());
-                      if (name.isEmpty || amt == null || amt <= 0) return;
+                      // For uniform mode, use entered amount; for variable, sum member contributions
+                      double amt;
+                      String membersText;
+                      String? membersJson;
+                      if (!variableMode) {
+                        amt = double.tryParse(amtCtrl.text.trim()) ?? 0;
+                        if (name.isEmpty || amt <= 0) return;
+                        membersText = membersCtrl.text.trim();
+                      } else {
+                        final validMembers = memberRows
+                            .where((m) =>
+                                (m['name'] as String).trim().isNotEmpty &&
+                                ((m['contribution'] as double?) ?? 0) > 0)
+                            .toList();
+                        if (name.isEmpty || validMembers.isEmpty) return;
+                        amt = validMembers.fold(
+                            0.0,
+                            (s, m) =>
+                                s + ((m['contribution'] as double?) ?? 0));
+                        membersText = validMembers
+                            .map((m) => m['name'] as String)
+                            .join('\n');
+                        membersJson = jsonEncode(validMembers);
+                      }
                       final data = {
                         'name': name,
                         'contribution_amount': amt,
-                        'members': membersCtrl.text.trim(),
+                        'members': membersText,
                         'current_round': currentRound,
                         'created_at': DateTime.now().toIso8601String(),
+                        if (membersJson != null) 'members_json': membersJson,
                       };
                       if (existing != null) {
                         await DBService.updatePalawagan(
@@ -360,61 +527,162 @@ class _PalawaganScreenState extends State<PalawaganScreen> {
                               ],
                               if (members.isNotEmpty) ...[
                                 const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 4,
-                                  children: members.asMap().entries.map((e) {
-                                    final roundNum = e.key + 1;
-                                    final isCurrent = roundNum == currentRound;
-                                    final isPast = roundNum < currentRound;
-                                    return Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: isCurrent
-                                            ? Colors.amber
-                                                .withValues(alpha: 0.2)
-                                            : isPast
-                                                ? Colors.grey
-                                                    .withValues(alpha: 0.15)
-                                                : cs.primary
-                                                    .withValues(alpha: 0.08),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
+                                // PAL-1: show per-member breakdown if members_json is set
+                                Builder(builder: (ctx) {
+                                  final membersJsonStr =
+                                      g['members_json'] as String?;
+                                  if (membersJsonStr != null &&
+                                      membersJsonStr.isNotEmpty) {
+                                    try {
+                                      final parsed = jsonDecode(membersJsonStr)
+                                          as List<dynamic>;
+                                      return Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: parsed.map((m) {
+                                          final mName =
+                                              m['name'] as String? ?? '';
+                                          final contrib =
+                                              (m['contribution'] as num?)
+                                                      ?.toDouble() ??
+                                                  0.0;
+                                          final payoutRound =
+                                              m['payout_round'] as int? ?? 0;
+                                          final isCurrent =
+                                              payoutRound == currentRound;
+                                          final isPast =
+                                              payoutRound < currentRound;
+                                          return Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: isCurrent
+                                                  ? Colors.amber
+                                                      .withValues(alpha: 0.2)
+                                                  : isPast
+                                                      ? Colors.grey.withValues(
+                                                          alpha: 0.15)
+                                                      : cs.primary.withValues(
+                                                          alpha: 0.08),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: isCurrent
+                                                    ? Colors.amber
+                                                    : isPast
+                                                        ? Colors.grey
+                                                            .withValues(
+                                                                alpha: 0.3)
+                                                        : cs.primary.withValues(
+                                                            alpha: 0.2),
+                                              ),
+                                            ),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      if (isPast)
+                                                        const Icon(Icons.check,
+                                                            size: 10,
+                                                            color:
+                                                                Colors.green),
+                                                      if (isCurrent)
+                                                        const Text("🎉",
+                                                            style: TextStyle(
+                                                                fontSize: 10)),
+                                                      const SizedBox(width: 3),
+                                                      Text(
+                                                          "Rd $payoutRound. $mName",
+                                                          style: TextStyle(
+                                                              fontSize: 11,
+                                                              fontWeight: isCurrent
+                                                                  ? FontWeight
+                                                                      .bold
+                                                                  : FontWeight
+                                                                      .normal,
+                                                              color: isPast
+                                                                  ? Colors.grey
+                                                                  : null)),
+                                                    ]),
+                                                Text(
+                                                  "₱${contrib.toStringAsFixed(0)}",
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    color: cs.primary,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }).toList(),
+                                      );
+                                    } catch (_) {}
+                                  }
+                                  // Fallback: plain member chips (original behavior)
+                                  return Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: members.asMap().entries.map((e) {
+                                      final roundNum = e.key + 1;
+                                      final isCurrent =
+                                          roundNum == currentRound;
+                                      final isPast = roundNum < currentRound;
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
                                           color: isCurrent
                                               ? Colors.amber
+                                                  .withValues(alpha: 0.2)
                                               : isPast
                                                   ? Colors.grey
-                                                      .withValues(alpha: 0.3)
+                                                      .withValues(alpha: 0.15)
                                                   : cs.primary
-                                                      .withValues(alpha: 0.2),
+                                                      .withValues(alpha: 0.08),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          border: Border.all(
+                                            color: isCurrent
+                                                ? Colors.amber
+                                                : isPast
+                                                    ? Colors.grey
+                                                        .withValues(alpha: 0.3)
+                                                    : cs.primary
+                                                        .withValues(alpha: 0.2),
+                                          ),
                                         ),
-                                      ),
-                                      child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            if (isPast)
-                                              const Icon(Icons.check,
-                                                  size: 10,
-                                                  color: Colors.green),
-                                            if (isCurrent)
-                                              const Text("🎉",
-                                                  style:
-                                                      TextStyle(fontSize: 10)),
-                                            const SizedBox(width: 3),
-                                            Text("$roundNum. ${e.value}",
-                                                style: TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: isCurrent
-                                                        ? FontWeight.bold
-                                                        : FontWeight.normal,
-                                                    color: isPast
-                                                        ? Colors.grey
-                                                        : null)),
-                                          ]),
-                                    );
-                                  }).toList(),
-                                ),
+                                        child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (isPast)
+                                                const Icon(Icons.check,
+                                                    size: 10,
+                                                    color: Colors.green),
+                                              if (isCurrent)
+                                                const Text("🎉",
+                                                    style: TextStyle(
+                                                        fontSize: 10)),
+                                              const SizedBox(width: 3),
+                                              Text("$roundNum. ${e.value}",
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight: isCurrent
+                                                          ? FontWeight.bold
+                                                          : FontWeight.normal,
+                                                      color: isPast
+                                                          ? Colors.grey
+                                                          : null)),
+                                            ]),
+                                      );
+                                    }).toList(),
+                                  );
+                                }),
                               ],
                               const SizedBox(height: 10),
                               SizedBox(
