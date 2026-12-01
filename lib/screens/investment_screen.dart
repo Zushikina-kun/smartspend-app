@@ -174,13 +174,26 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
         }
         source = 'phisix';
       } else if (type == 'CRYPTO') {
+        // Map common ticker symbols to CoinGecko slug IDs
+        const slugMap = {
+          'BTC': 'bitcoin',
+          'ETH': 'ethereum',
+          'BNB': 'binancecoin',
+          'ADA': 'cardano',
+          'SOL': 'solana',
+          'DOT': 'polkadot',
+          'XRP': 'ripple',
+          'DOGE': 'dogecoin',
+          'MATIC': 'matic-network',
+          'AVAX': 'avalanche-2',
+        };
+        final slug = slugMap[ticker.toUpperCase()] ?? ticker.toLowerCase();
         final uri = Uri.parse(
-            'https://api.coingecko.com/api/v3/simple/price?ids=${ticker.toLowerCase()}&vs_currencies=php');
+            'https://api.coingecko.com/api/v3/simple/price?ids=$slug&vs_currencies=php');
         final resp = await http.get(uri).timeout(const Duration(seconds: 10));
         if (resp.statusCode == 200) {
           final jsonMap = jsonDecode(resp.body) as Map<String, dynamic>;
-          final coinData =
-              jsonMap[ticker.toLowerCase()] as Map<String, dynamic>?;
+          final coinData = jsonMap[slug] as Map<String, dynamic>?;
           final phpPrice = coinData?['php'];
           price = (phpPrice as num?)?.toDouble();
         }
@@ -830,12 +843,17 @@ class _PriceHistorySheetState extends State<_PriceHistorySheet> {
     final id = widget.inv['id'] as int?;
     if (id == null) return;
     final rows = await DBService.getInvestmentPriceHistory(id);
-    if (mounted) setState(() { _history = rows; _loading = false; });
+    if (mounted)
+      setState(() {
+        _history = rows;
+        _loading = false;
+      });
   }
 
   @override
   Widget build(BuildContext context) {
-    final ticker = widget.inv['ticker'] as String? ?? widget.inv['name'] as String? ?? '';
+    final ticker =
+        widget.inv['ticker'] as String? ?? widget.inv['name'] as String? ?? '';
     final cs = Theme.of(context).colorScheme;
     return DraggableScrollableSheet(
       initialChildSize: 0.55,
@@ -849,7 +867,8 @@ class _PriceHistorySheetState extends State<_PriceHistorySheet> {
           children: [
             Center(
               child: Container(
-                width: 36, height: 4,
+                width: 36,
+                height: 4,
                 decoration: BoxDecoration(
                     color: Colors.grey[300],
                     borderRadius: BorderRadius.circular(2)),
@@ -861,7 +880,8 @@ class _PriceHistorySheetState extends State<_PriceHistorySheet> {
                 const Icon(Icons.show_chart, size: 18),
                 const SizedBox(width: 8),
                 Text('Price History — $ticker',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.bold)),
                 const Spacer(),
                 Text('${_history.length} record(s)',
                     style: TextStyle(fontSize: 12, color: Colors.grey[600])),
@@ -873,7 +893,8 @@ class _PriceHistorySheetState extends State<_PriceHistorySheet> {
             else if (_history.isEmpty)
               const Expanded(
                 child: Center(
-                  child: Text('No price history yet.\nUpdate the price to start tracking.',
+                  child: Text(
+                      'No price history yet.\nUpdate the price to start tracking.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.grey)),
                 ),
@@ -893,7 +914,8 @@ class _PriceHistorySheetState extends State<_PriceHistorySheet> {
                         itemCount: _history.length,
                         separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (_, i) {
-                          final row = _history[_history.length - 1 - i]; // newest first
+                          final row =
+                              _history[_history.length - 1 - i]; // newest first
                           final price = (row['price'] as num?)?.toDouble() ?? 0;
                           final ts = row['recorded_at'] as String? ?? '';
                           final dt = DateTime.tryParse(ts)?.toLocal();
@@ -904,19 +926,26 @@ class _PriceHistorySheetState extends State<_PriceHistorySheet> {
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text('₱${price.toStringAsFixed(4)}',
-                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13)),
                                       Text(src,
-                                          style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                                          style: const TextStyle(
+                                              fontSize: 10,
+                                              color: Colors.grey)),
                                     ],
                                   ),
                                 ),
                                 if (dt != null)
                                   Text(
-                                    DateFormat('MMM d, yyyy · h:mm a').format(dt),
-                                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                    DateFormat('MMM d, yyyy · h:mm a')
+                                        .format(dt),
+                                    style: const TextStyle(
+                                        fontSize: 11, color: Colors.grey),
                                   ),
                               ],
                             ),
@@ -941,7 +970,9 @@ class _PriceHistorySheetState extends State<_PriceHistorySheet> {
       );
     }
     final prices = _history.map((r) => (r['price'] as num).toDouble()).toList();
-    final spots = prices.asMap().entries
+    final spots = prices
+        .asMap()
+        .entries
         .map((e) => FlSpot(e.key.toDouble(), e.value))
         .toList();
     final minY = prices.reduce((a, b) => a < b ? a : b);
@@ -958,7 +989,8 @@ class _PriceHistorySheetState extends State<_PriceHistorySheet> {
                 style: const TextStyle(fontSize: 9)),
           ),
         ),
-        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+        rightTitles:
+            const AxisTitles(sideTitles: SideTitles(showTitles: false)),
         topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
         bottomTitles: AxisTitles(
           sideTitles: SideTitles(
@@ -966,14 +998,16 @@ class _PriceHistorySheetState extends State<_PriceHistorySheet> {
             reservedSize: 20,
             getTitlesWidget: (v, _) {
               final idx = v.toInt();
-              if (idx < 0 || idx >= _history.length) return const SizedBox.shrink();
+              if (idx < 0 || idx >= _history.length)
+                return const SizedBox.shrink();
               final ts = _history[idx]['recorded_at'] as String? ?? '';
               final dt = DateTime.tryParse(ts);
               if (dt == null) return const SizedBox.shrink();
               return Text(DateFormat('M/d').format(dt.toLocal()),
                   style: const TextStyle(fontSize: 8));
             },
-            interval: _history.length > 6 ? (_history.length / 4).ceilToDouble() : 1,
+            interval:
+                _history.length > 6 ? (_history.length / 4).ceilToDouble() : 1,
           ),
         ),
       ),

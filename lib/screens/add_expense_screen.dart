@@ -581,7 +581,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     }
 
     try {
-      await DBService.insertExpense({
+      final newExpenseId = await DBService.insertExpense({
         'item_name': itemName,
         'category': _selectedCategory,
         'amount': amount,
@@ -783,12 +783,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 source: 'auto_deduct');
             // Link the expense row to this wallet deduction so delete can reverse it
             try {
-              final db = await DBService.getDB();
-              final lastRows = await db
-                  .rawQuery('SELECT id FROM expenses ORDER BY id DESC LIMIT 1');
-              if (lastRows.isNotEmpty) {
+              if (newExpenseId > 0) {
                 await DBService.linkExpenseToWallet(
-                    lastRows.first['id'] as int, wallet['id'] as int, amount);
+                    newExpenseId, wallet['id'] as int, amount);
               }
             } catch (_) {}
             // ── Wallet deduct confirmation snackbar with undo ──────────────
@@ -816,13 +813,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       // E-2: Insert splits if split mode is active and splits are non-empty
       if (_isSplit && _splits.isNotEmpty) {
         try {
-          final db = await DBService.getDB();
-          final lastRows = await db
-              .rawQuery('SELECT id FROM expenses ORDER BY id DESC LIMIT 1');
-          if (lastRows.isNotEmpty) {
-            final expenseId = lastRows.first['id'] as int;
+          if (newExpenseId > 0) {
             await DBService.insertExpenseSplits(
-                expenseId,
+                newExpenseId,
                 _splits
                     .where((s) => ((s['amount'] as double?) ?? 0) > 0)
                     .toList());

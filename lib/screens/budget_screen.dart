@@ -58,8 +58,26 @@ class _BudgetScreenState extends State<BudgetScreen> {
     // Load all expenses for the current month (broadest window); period
     // filtering below will narrow further per-budget as needed.
     final expenses = await DBService.getExpenses(month: _currentMonth);
-    // Also fetch a wider set for weekly/daily budgets that look back only days
-    final allCurrentExpenses = await DBService.getExpenses();
+    // For weekly/daily budgets compute the earliest window needed and use a
+    // date-range query instead of fetching all-time data.
+    final now = DateTime.now();
+    String nonMonthlyStart = now.toIso8601String().substring(0, 10);
+    for (final b in budgets) {
+      if (b.period != 'monthly') {
+        final (start, _) = budgetWindowForPeriod(now, b.period);
+        if (start.compareTo(nonMonthlyStart) < 0) nonMonthlyStart = start;
+      }
+    }
+    // Always fetch at least 90 days back for the suggestion-card totals
+    final suggestionStart = DateTime.now()
+        .subtract(const Duration(days: 90))
+        .toIso8601String()
+        .substring(0, 10);
+    final windowStart = suggestionStart.compareTo(nonMonthlyStart) < 0
+        ? suggestionStart
+        : nonMonthlyStart;
+    final allCurrentExpenses =
+        await DBService.getExpenses(startDate: windowStart);
     final income = await DBService.getMonthlyIncome();
     final cats = await CategoryService.getAll();
     // U8: build category totals for suggestion card (all-time for richer data)
@@ -69,7 +87,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
     }
 
     // B-1: Per-budget period-aware spending calculation
-    final now = DateTime.now();
     final spent = <String, double>{};
     for (final b in budgets) {
       final (start, end) = budgetWindowForPeriod(now, b.period);

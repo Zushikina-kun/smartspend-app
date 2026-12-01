@@ -48,6 +48,8 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
   final _tagInputCtrl = TextEditingController();
   late DateTime _selectedDate;
   late TimeOfDay _selectedTime;
+  // E-6: Splits loaded for read-only display
+  List<Map<String, dynamic>> _existingSplits = [];
 
   @override
   void initState() {
@@ -89,6 +91,16 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
         ? existingTags.split(',').where((t) => t.isNotEmpty).toList()
         : [];
     _loadCategories();
+    _loadSplits();
+  }
+
+  Future<void> _loadSplits() async {
+    final id = widget.expense.id;
+    if (id == null) return;
+    try {
+      final splits = await DBService.getExpenseSplits(id);
+      if (mounted) setState(() => _existingSplits = splits);
+    } catch (_) {}
   }
 
   Future<void> _loadCategories() async {
@@ -432,6 +444,11 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
             if (_photoPath != null) const SizedBox(height: 12),
             // Tags
             _buildTagsSection(),
+            // E-6: Show read-only splits breakdown if this is a split expense
+            if (_existingSplits.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              _buildSplitsReadonly(),
+            ],
             const SizedBox(height: 24),
             ElevatedButton.icon(
               icon: _saving
@@ -821,6 +838,63 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  // E-6: Read-only splits breakdown shown when editing a split expense
+  Widget _buildSplitsReadonly() {
+    final cs = Theme.of(context).colorScheme;
+    return ExpansionTile(
+      initiallyExpanded: true,
+      leading: const Icon(Icons.call_split, color: Colors.purple, size: 20),
+      title: const Text(
+        'Split Expense Breakdown',
+        style: TextStyle(
+            fontWeight: FontWeight.w600, fontSize: 14, color: Colors.purple),
+      ),
+      subtitle: Text(
+        '${_existingSplits.length} split${_existingSplits.length == 1 ? '' : 's'} · read-only',
+        style: const TextStyle(fontSize: 11, color: Colors.grey),
+      ),
+      children: [
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.purple.withValues(alpha: 0.2)),
+          ),
+          child: Column(
+            children: _existingSplits.map((s) {
+              final cat = s['category'] as String? ?? '—';
+              final amt = (s['amount'] as num?)?.toDouble() ?? 0;
+              final pm = s['payment_method'] as String? ?? '';
+              final notes = s['notes'] as String? ?? '';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        cat +
+                            (pm.isNotEmpty ? ' · $pm' : '') +
+                            (notes.isNotEmpty ? ' · $notes' : ''),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    Text(
+                      '₱${amt.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
     );
   }
 

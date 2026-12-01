@@ -114,6 +114,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   double? _minAmountFilter;
   double? _maxAmountFilter;
 
+  // E-2: Splits cache — loaded once per _load() call, keyed by expense id
+  Map<int, List<Map<String, dynamic>>> _splitsCache = {};
+
   /// True when any of the FEAT-010 filters (date range or amount range) is active.
   bool get _hasAdvancedFilter =>
       _dateRangeFilter != null ||
@@ -205,6 +208,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final expenses = await DBService.getExpenses();
     final deleted = await DBService.getDeletedExpenses();
     final allCats = await CategoryService.getAll();
+    // Batch-load all splits for visible expenses in a single query
+    final visibleIds =
+        expenses.where((e) => e.id != null).map((e) => e.id!).toList();
+    final splitsCache = await DBService.getSplitsForExpenses(visibleIds);
     // Also include any categories that exist in expenses but aren't in the current list
     final expenseCats = expenses.map((e) => e.category).toSet();
     final knownCats = allCats.toSet();
@@ -227,6 +234,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     setState(() {
       _all = expenses;
       _deletedExpenses = deleted;
+      _splitsCache = splitsCache;
       _categories = ['All', ...allCats, ...orphanCats];
       if (!_categories.contains(_selectedCategory)) _selectedCategory = 'All';
       _recentAiExpenses = recentAi;
@@ -1811,17 +1819,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           : null,
     );
 
-    // E-2: Wrap with split badge + expand-on-tap if expense has splits
-    final wrappedTile = e.id != null
-        ? FutureBuilder<List<Map<String, dynamic>>>(
-            future: DBService.getExpenseSplits(e.id!),
-            builder: (ctx, snap) {
-              final splits = snap.data ?? [];
-              if (splits.isEmpty) return tile;
-              return _SplitExpansionTile(
-                  expense: e, splits: splits, baseTile: tile);
-            },
-          )
+    // E-2: Use cached splits instead of a per-row FutureBuilder
+    final splits =
+        e.id != null ? (_splitsCache[e.id!] ?? []) : <Map<String, dynamic>>[];
+    final wrappedTile = splits.isNotEmpty
+        ? _SplitExpansionTile(expense: e, splits: splits, baseTile: tile)
         : tile;
 
     // Swipe left to delete (only when not in multi-select mode)

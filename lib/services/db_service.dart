@@ -422,45 +422,6 @@ class DBService {
         await db.execute(sql);
       } catch (_) {} // ignore if already exists
     }
-    // E-3 — expense edit history table
-    try {
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS expense_edit_history(
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          expense_id INTEGER NOT NULL,
-          field_name TEXT NOT NULL,
-          old_value TEXT,
-          new_value TEXT,
-          changed_by TEXT DEFAULT 'user',
-          timestamp TEXT NOT NULL
-        )
-      ''');
-    } catch (_) {}
-    // E-2 — expense splits table
-    try {
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS expense_splits(
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          expense_id INTEGER NOT NULL,
-          category TEXT NOT NULL,
-          amount REAL NOT NULL,
-          payment_method TEXT,
-          notes TEXT
-        )
-      ''');
-    } catch (_) {}
-    // INV-1 — investment price history table
-    try {
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS investment_price_history(
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          investment_id INTEGER NOT NULL,
-          price REAL NOT NULL,
-          recorded_at TEXT NOT NULL,
-          source TEXT DEFAULT 'manual'
-        )
-      ''');
-    } catch (_) {}
     // Ensure custom_categories table exists
     try {
       await db.execute('''
@@ -1291,7 +1252,7 @@ class DBService {
 
   // ── EXPENSES ──────────────────────────────────────────────
 
-  static Future<void> insertExpense(Map<String, dynamic> data) async {
+  static Future<int> insertExpense(Map<String, dynamic> data) async {
     final db = await getDB();
     final toInsert = Map<String, dynamic>.from(data)..remove('id');
 
@@ -1326,7 +1287,7 @@ class DBService {
         [amount, toInsert['date'] ?? today, toInsert['category']],
       );
       if (existing.isNotEmpty) {
-        return; // Duplicate import row — skip silently
+        return -1; // Duplicate import row — skip silently
       }
     } else {
       // For AI/manual: same item+amount+date within same minute
@@ -1340,7 +1301,7 @@ class DBService {
         [toInsert['item_name'], amount, toInsert['date'] ?? today, checkTime],
       );
       if (existing.isNotEmpty) {
-        return; // True duplicate — skip silently
+        return -1; // True duplicate — skip silently
       }
     }
 
@@ -1348,7 +1309,7 @@ class DBService {
     // query it reliably in the AI action executor.
     toInsert['updated_at'] ??= DateTime.now().toIso8601String();
 
-    await db.insert('expenses', toInsert,
+    final insertedId = await db.insert('expenses', toInsert,
         conflictAlgorithm: ConflictAlgorithm.replace);
     try {
       await CloudService.saveExpense(toInsert);
@@ -1379,28 +1340,17 @@ class DBService {
                     .clamp(
                         0.0, (activeGoal['target_amount'] as num).toDouble());
             await updateGoal({...activeGoal, 'current_amount': newAmount});
-            // Store round-up info on the expense row for reversal on delete
+            // Store round-up info on the expense row using the returned ID directly
             try {
-              final expRows = await db.query('expenses',
-                  where: 'item_name = ? AND amount = ? AND date = ?',
-                  whereArgs: [
-                    toInsert['item_name'],
-                    amount,
-                    toInsert['date'] ?? today
-                  ],
-                  orderBy: 'id DESC',
-                  limit: 1);
-              if (expRows.isNotEmpty) {
-                await db.update(
-                  'expenses',
-                  {
-                    'round_up_goal_id': activeGoal['id'],
-                    'round_up_amount': roundUp,
-                  },
-                  where: 'id = ?',
-                  whereArgs: [expRows.first['id']],
-                );
-              }
+              await db.update(
+                'expenses',
+                {
+                  'round_up_goal_id': activeGoal['id'],
+                  'round_up_amount': roundUp,
+                },
+                where: 'id = ?',
+                whereArgs: [insertedId],
+              );
             } catch (_) {}
           }
         }
@@ -1444,6 +1394,7 @@ class DBService {
     } catch (_) {}
 
     fireEvent(AppEvent.expenseChanged);
+    return insertedId;
   }
 
   static Future<void> updateExpense(Expense expense) async {
@@ -1527,6 +1478,15 @@ class DBService {
     // Cloud delete is deferred to purgeExpense so a restore can re-push.
     await db.rawUpdate(
         "UPDATE expenses SET deleted_at = datetime('now') WHERE id = ?", [id]);
+    // Delete orphaned edit-history and split rows immediately (no restore needed)
+    try {
+      await db.delete('expense_edit_history',
+          where: 'expense_id = ?', whereArgs: [id]);
+    } catch (_) {}
+    try {
+      await db
+          .delete('expense_splits', where: 'expense_id = ?', whereArgs: [id]);
+    } catch (_) {}
     fireEvent(AppEvent.expenseChanged);
   }
 
@@ -1619,16 +1579,30 @@ class DBService {
     }
   }
 
-  static Future<List<Expense>> getExpenses({String? month}) async {
+  static Future<List<Expense>> getExpenses(
+      {String? month, String? startDate, String? endDate}) async {
     final db = await getDB();
-    final maps = month != null
-        ? await db.query('expenses',
-            where: "date LIKE ? AND deleted_at IS NULL",
-            whereArgs: ['$month%'],
-            orderBy: 'date DESC, COALESCE(updated_at, date) DESC, id DESC')
-        : await db.query('expenses',
-            where: 'deleted_at IS NULL',
-            orderBy: 'date DESC, COALESCE(updated_at, date) DESC, id DESC');
+    List<Map<String, dynamic>> maps;
+    if (month != null) {
+      maps = await db.query('expenses',
+          where: "date LIKE ? AND deleted_at IS NULL",
+          whereArgs: ['$month%'],
+          orderBy: 'date DESC, COALESCE(updated_at, date) DESC, id DESC');
+    } else if (startDate != null && endDate != null) {
+      maps = await db.query('expenses',
+          where: "date >= ? AND date <= ? AND deleted_at IS NULL",
+          whereArgs: [startDate, endDate],
+          orderBy: 'date DESC, COALESCE(updated_at, date) DESC, id DESC');
+    } else if (startDate != null) {
+      maps = await db.query('expenses',
+          where: "date >= ? AND deleted_at IS NULL",
+          whereArgs: [startDate],
+          orderBy: 'date DESC, COALESCE(updated_at, date) DESC, id DESC');
+    } else {
+      maps = await db.query('expenses',
+          where: 'deleted_at IS NULL',
+          orderBy: 'date DESC, COALESCE(updated_at, date) DESC, id DESC');
+    }
     return maps.map((m) => Expense.fromMap(m)).toList();
   }
 
@@ -4443,6 +4417,25 @@ class DBService {
     final db = await getDB();
     return db.query('expense_splits',
         where: 'expense_id = ?', whereArgs: [expenseId]);
+  }
+
+  /// Returns all splits for a given list of expense IDs, grouped by expense_id.
+  /// Used to batch-load splits for a list of displayed expenses in a single query.
+  static Future<Map<int, List<Map<String, dynamic>>>> getSplitsForExpenses(
+      List<int> expenseIds) async {
+    if (expenseIds.isEmpty) return {};
+    final db = await getDB();
+    final placeholders = expenseIds.map((_) => '?').join(',');
+    final rows = await db.rawQuery(
+      'SELECT * FROM expense_splits WHERE expense_id IN ($placeholders)',
+      expenseIds,
+    );
+    final result = <int, List<Map<String, dynamic>>>{};
+    for (final row in rows) {
+      final id = row['expense_id'] as int;
+      result.putIfAbsent(id, () => []).add(row);
+    }
+    return result;
   }
 
   // ── INV-1: INVESTMENT PRICE HISTORY ──────────────────────────────────────
