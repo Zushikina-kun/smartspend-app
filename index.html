@@ -1122,7 +1122,7 @@
         <span class="hero-survey-text">We need your feedback for our capstone research!</span>
         <a href="#research" class="hero-survey-link">Take the survey →</a>
       </div>
-      <div class="hero-meta">🔒 Local AI supported · 🇵🇭 Taglish · 📴 Works offline · v3.5.10 · Free & Open Source</div>
+      <div class="hero-meta">🔒 Local AI supported · 🇵🇭 Taglish · 📴 Works offline · v3.5.10 · Free &amp; Source Available</div>
     </div>
     <div class="hero-right">
       <div class="hero-peso-wrap">
@@ -1139,7 +1139,7 @@
   <div class="stat"><div class="stat-number" data-target="30">0</div><div class="stat-label">Research Respondents</div></div>
   <div class="stat"><div class="stat-number" data-target="62">0</div><div class="stat-label">SUS Score (v3.5.8)</div></div>
   <div class="stat"><div class="stat-number" data-target="7">0</div><div class="stat-label">Input Modalities</div></div>
-  <div class="stat"><div class="stat-number" data-target="10">0</div><div class="stat-label">AI Providers</div></div>
+  <div class="stat"><div class="stat-number" data-target="19">0</div><div class="stat-label">AI Models</div></div>
   <div class="stat"><div class="stat-number" data-target="36">0</div><div class="stat-label">Achievement Badges</div></div>
   <div class="stat"><div class="stat-number" data-target="57">0</div><div class="stat-label">Currencies</div></div>
 </div>
@@ -1287,7 +1287,7 @@
       Based on your 6-month trend, your Food spending is 23% above average this month. You still have ₱1,240 safe to spend until payday on Oct 30.
     </div>
   </div>
-  <p style="margin-top:18px;font-size:13px;">5-provider fallback chain: <strong>Gemini 3.5 Flash-Lite</strong> → Flash → GPT-OSS 120B → Qwen3.6 → Qwen3.8 → Compound → Compound Mini → Cerebras — always finds a working model.</p>
+  <p style="margin-top:18px;font-size:13px;">15-model Auto fallback chain across <strong>OpenRouter, Gemini, Groq and Cerebras</strong> — if one is rate-limited, Peso moves to the next and always finds a working model.</p>
 </section>
 <section class="privacy-ai-section" id="privacy-ai">
   <div class="section-title">🔒 Privacy-First AI</div>
@@ -1428,7 +1428,7 @@
 </div>
 
 <!-- RESEARCH FINDINGS -->
-<section class="section" id="research-findings" style="background:var(--surface2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:40px 24px;margin:0;text-align:center">
+<section class="section" id="research-findings" style="background:var(--surface2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:40px 24px;margin:0;max-width:none;text-align:center">
   <div style="max-width:900px;margin:0 auto;text-align:center">
     <div class="section-eyebrow">🎓 Capstone Research Study</div>
     <div class="section-title">SmartSpend v3.5.8 Research Findings</div>
@@ -1475,7 +1475,7 @@
 
     <div style="background:var(--primary-glow);border:1px solid var(--border-strong);border-radius:12px;padding:20px 24px;text-align:left">
       <div style="font-weight:700;font-size:14px;color:var(--primary);margin-bottom:8px;font-family:'Plus Jakarta Sans',sans-serif">✅ What's Next</div>
-      <p style="font-size:13px;color:var(--text-muted);line-height:1.7;margin:0">The development team is actively addressing panel feedback. <strong>v3.2.0 and beyond</strong> will focus on UI/UX refinement (Recommendation #8), stability improvements, and feature expansion based on user testing insights. <a href="#feedback" style="color:var(--primary)">Your feedback helps shape SmartSpend's future.</a></p>
+      <p style="font-size:13px;color:var(--text-muted);line-height:1.7;margin:0">The development team is actively addressing panel feedback. <strong>Upcoming releases</strong> will focus on UI/UX refinement (Recommendation #8), stability improvements, and feature expansion based on user testing insights. <a href="#feedback" style="color:var(--primary)">Your feedback helps shape SmartSpend's future.</a></p>
     </div>
   </div>
 </section>
@@ -1919,7 +1919,7 @@
         Is it available on iPhone / iOS? <span class="faq-arrow">▾</span>
       </button>
       <div class="faq-a">
-        <p>Not yet — SmartSpend is Android-only for now. An iOS version is something we'd love to build, but as a student capstone project with limited resources, we focused on Android first (where most Filipino users are). The app is built with Flutter, so an iOS port is technically feasible in a future version.</p>
+        <p>Not yet — SmartSpend is Android-only for now. An iOS version is something we'd love to build, but as a student capstone project with limited resources, we focused on Android first (where most Filipino users are). The app is built with Flutter, so an iOS port is technically feasible in a future version. An experimental web (PWA) build also exists in the source code, but receipt and camera scanning only work on Android.</p>
       </div>
     </div>
 
@@ -2317,19 +2317,19 @@
         <h3>About SmartSpend</h3>
         <p>A capstone thesis project by <strong>LucidFrame</strong> at <strong>Lorma Colleges, CCSE</strong> — Bachelor of Science in Information Technology, 4th Year, AY 2026–2027.</p>
         <br/>
-        <p>Free, open-source, and built specifically for Filipino spending habits, income cycles, and financial products. No account required. Works offline. MIT Non-Commercial License.</p>
+        <p>Free, source-available, and built specifically for Filipino spending habits, income cycles, and financial products. No account required. Works offline. Source Available License (Non-Commercial).</p>
       </div>
       <div class="about-card" style="background:var(--surface2);">
         <h3>Technical Highlights</h3>
         <ul>
           <li>Flutter / Dart — Android API 21–36</li>
-          <li>SQLite local database (v14, 26 tables)</li>
+          <li>SQLite local database (schema v17)</li>
           <li>Firebase Auth, Firestore, Remote Config, Crashlytics</li>
-          <li>Gemini 3.5 Flash-Lite as primary AI</li>
-          <li>5-provider AI fallback chain</li>
+          <li>19 AI models, Gemini 3.5 Flash-Lite as the default</li>
+          <li>15-model Auto fallback chain (OpenRouter, Gemini, Groq, Cerebras)</li>
           <li>Local LLM: Ollama / LM Studio / Jan support</li>
           <li>Fully offline core features</li>
-          <li><a href="https://github.com/Zushikina-kun/smartspend-app" target="_blank" rel="noopener noreferrer">Open source — MIT Non-Commercial</a></li>
+          <li><a href="https://github.com/Zushikina-kun/smartspend-app" target="_blank" rel="noopener noreferrer">Source available — Non-Commercial License</a></li>
         </ul>
       </div>
     </div>

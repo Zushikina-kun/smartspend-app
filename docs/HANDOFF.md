@@ -9,9 +9,9 @@
 
 ## Executive Summary
 
-SmartSpend is a Filipino-first personal finance Android app built with Flutter. It combines offline SQLite storage with cloud sync (Firebase Firestore), multi-provider AI (up to 19 models across 6 providers), on-device OCR, voice input, and a rich feature set tailored to Philippine financial life: BIR tax deadlines, government contributions (SSS, PhilHealth, Pag-IBIG, LTO), OFW remittance tracking, paluwagan (ROSCA) groups, GCash/Maya SMS parsing, Philippine bank comparison, and peso-centric budget advice from an in-app mascot named Peso.
+SmartSpend is a Filipino-first personal finance Android app built with Flutter. It combines offline SQLite storage with cloud sync (Firebase Firestore), multi-provider AI (up to 19 models across 5 providers), on-device OCR, voice input, and a rich feature set tailored to Philippine financial life: BIR tax deadlines, government contributions (SSS, PhilHealth, Pag-IBIG, LTO), OFW remittance tracking, paluwagan (ROSCA) groups, Philippine bank comparison, and peso-centric budget advice from an in-app mascot named Peso.
 
-The app is at v3.5.10+138 — the latest release shipping backlog fixes, configurable analytics comparison, paluwagan per-member contributions, and AI context gate fix. frequencies, recurring execution history, net-worth monthly snapshots on any new-month open, 12-month net-worth chart, asset value history with sparkline, analytics year-over-year comparison, savings goal monthly targets with auto-remind, price spike notifications, debt payment history per card, expense field-level audit trail, expense splits, and flexible budget periods) plus 14 consistency bug fixes and investment price-history/live-refresh via phisix-api3 and CoinGecko.
+The app is at v3.5.10+138 — the latest release shipping backlog fixes (configurable analytics comparison baseline, paluwagan per-member contributions, backdate budget warning, and AI context gate fix). Previous releases added 13 Next Sprint features (recurring skip/pause, YoY analytics, goal monthly targets, price spike notifications, debt payment history, expense splits, flexible budget periods, investment price refresh) plus 14 consistency bug fixes.
 
 The AI subsystem routes every request through a 15-step ordered fallback chain: OpenRouter free models → Gemini (if key provided) → Groq free models → Cerebras. All keys are stored in Firebase Remote Config; the codebase carries compile-time fallbacks for Groq and Cerebras only. The Financial Health Score (FHS) is a 4-component (25 pts each) local formula covering savings rate, overspend control, budget adherence, and logging consistency. No PII leaves the device via analytics; Firebase Analytics logs only model IDs and boolean success flags.
 
@@ -135,7 +135,7 @@ Scoring tiers:
 
 ## Feature Inventory
 
-### Screens (63 total)
+### Screens (64 total)
 
 | Screen | File | Purpose |
 |--------|------|---------|
@@ -201,7 +201,7 @@ Scoring tiers:
 | MerchantMergeScreen | `merchant_merge_screen.dart` | Merge near-duplicate merchant names |
 | DataQualityScreen | `data_quality_screen.dart` | Scan for and fix data issues (dupes, wrong categories, round amounts) |
 | InsuranceScreen | `insurance_screen.dart` | Insurance policy tracker |
-| ProfileScreen | `profile_screen.dart` | User profile with photo, phone, Firebase sync |
+| WhatsNewScreen | `whats_new_screen.dart` | In-app changelog shown once per version on upgrade |
 
 ### Services (57 files)
 
@@ -455,7 +455,15 @@ This prevents prompt injection from malicious receipt text triggering `delete`, 
 
 ### Daily Usage Limit
 
-`AIChatService` enforces a 150-message/day cap (tracked in `SharedPreferences`). The cap resets at UTC midnight. Remaining count is surfaced in the AI screen.
+`AIChatService` enforces a 150-message/day cap (tracked in `SharedPreferences`). The cap resets at UTC midnight — which is **8:00 AM Philippine time (UTC+8)**. Remaining count is surfaced in the AI screen header ("Auto · 150 left").
+
+### In-App Update Checker
+
+`UpdateService` checks GitHub Releases API for a newer version tag on app launch (cached for 6 hours). If a newer release is found, a dismissible banner appears on the Home screen with a "Update Available" link. The service uses `kAppVersion` (now read dynamically via `package_info_plus`) for the current version comparison.
+
+### GCash/Maya SMS Auto-Import (Behind Debug Flag)
+
+`SmsParserService` and the notification listener for auto-detecting GCash/Maya transactions are **hidden behind `kDebugMode`** — the SMS Auto-sync toggle in Settings and the Notification Access card are only shown in debug builds. This feature is not shipped to production users. Do not advertise it in marketing materials until it is fully implemented and the `kDebugMode` gate is removed.
 
 ### Local AI Mode
 
