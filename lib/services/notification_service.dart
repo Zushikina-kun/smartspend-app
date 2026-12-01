@@ -1096,4 +1096,55 @@ class NotificationService {
     await _plugin.cancel(billId * 10 + 1);
     await _plugin.cancel(billId * 10 + 2);
   }
+
+  /// G-2: Show a monthly reminder to contribute to a savings goal.
+  static Future<void> showGoalMonthlyReminder({
+    required int goalId,
+    required String goalName,
+    required double monthlyTarget,
+  }) async {
+    await init();
+    if (kIsWeb) return;
+    final fmt = NumberFormat('#,##0.00');
+    await _plugin.show(
+      ('goal_remind_$goalId').hashCode,
+      '💰 Goal reminder: $goalName',
+      'Monthly contribution target: ₱${fmt.format(monthlyTarget)}',
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'goal_reminders',
+          'Goal Reminders',
+          channelDescription: 'Monthly savings goal contribution reminders',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+        ),
+      ),
+    );
+  }
+
+  /// P-2: Show a price spike notification when a product's price rises above threshold.
+  static Future<void> showPriceSpikeAlert({
+    required String itemName,
+    required double oldPrice,
+    required double newPrice,
+    required double pctIncrease,
+  }) async {
+    await init();
+    if (kIsWeb) return;
+    final fmt = NumberFormat('#,##0.00');
+    await _plugin.show(
+      ('price_spike_$itemName').hashCode,
+      '📈 Price spike: $itemName',
+      '₱${fmt.format(newPrice)} (+${pctIncrease.toStringAsFixed(0)}%) vs last ₱${fmt.format(oldPrice)}',
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'price_spikes',
+          'Price Spikes',
+          channelDescription: 'Alerts when item prices rise significantly',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      ),
+    );
+  }
 }

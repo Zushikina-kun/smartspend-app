@@ -60,6 +60,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool anomalyEnabled = true;
   bool proactiveNudgesEnabled = true;
   bool billRemindersEnabled = true;
+  // P-2: price alert threshold (5–50%)
+  int priceAlertThreshold = 15;
 
   // ── Local AI ────────────────────────────────────────────────────────────────
   final _localUrlCtrl = TextEditingController();
@@ -150,6 +152,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         (await DBService.getSetting('show_proactive_nudges')) != 'false';
     billRemindersEnabled =
         (await DBService.getSetting('bill_reminders_enabled')) != 'false';
+    // P-2: price alert threshold
+    final patStr = await DBService.getSetting('price_alert_threshold');
+    priceAlertThreshold = int.tryParse(patStr ?? '') ?? 15;
     showSubscriptions =
         (await DBService.getSetting('show_subscriptions')) != 'false';
     showQuickLog = (await DBService.getSetting('show_quick_log')) != 'false';
@@ -1056,6 +1061,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       setState(() => billRemindersEnabled = v);
                       _save('bill_reminders_enabled', v);
                     },
+                  ),
+                ]),
+
+                // P-2: Price alert threshold
+                _sectionCard([
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.trending_up,
+                                size: 20, color: Colors.grey[600]),
+                            const SizedBox(width: 14),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Price spike alert threshold',
+                                      style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500)),
+                                  Text(
+                                      'Notify when an item price rises by this % vs last recorded price',
+                                      style: TextStyle(
+                                          fontSize: 11, color: Colors.grey)),
+                                ],
+                              ),
+                            ),
+                            Text('$priceAlertThreshold%',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                        Slider(
+                          value: priceAlertThreshold.toDouble(),
+                          min: 5,
+                          max: 50,
+                          divisions: 9,
+                          label: '$priceAlertThreshold%',
+                          onChanged: (v) {
+                            setState(() => priceAlertThreshold = v.round());
+                            DBService.setSetting('price_alert_threshold',
+                                priceAlertThreshold.toString());
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ]),
 

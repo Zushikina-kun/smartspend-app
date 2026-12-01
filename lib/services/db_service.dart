@@ -10,6 +10,7 @@ import '../models/user_profile.dart';
 import 'cloud_service.dart';
 import 'event_bus.dart';
 import 'category_service.dart';
+import 'notification_service.dart';
 
 class DBService {
   static Database? _db;
@@ -384,6 +385,9 @@ class DBService {
       "ALTER TABLE expenses ADD COLUMN split_with TEXT",
       "ALTER TABLE savings_goals ADD COLUMN start_date TEXT",
       "ALTER TABLE savings_goals ADD COLUMN purpose TEXT",
+      // G-2: monthly contribution target and auto-reminder
+      "ALTER TABLE savings_goals ADD COLUMN monthly_target REAL DEFAULT 0",
+      "ALTER TABLE savings_goals ADD COLUMN auto_remind INTEGER DEFAULT 0",
       "ALTER TABLE recurring ADD COLUMN start_date TEXT",
       "ALTER TABLE user_profile ADD COLUMN phone TEXT",
       "ALTER TABLE debts ADD COLUMN interest_rate REAL",
@@ -756,6 +760,21 @@ class DBService {
           last_paid_date TEXT,
           notes TEXT,
           created_at TEXT
+        )
+      ''');
+    } catch (_) {}
+
+    // D-2: Ensure debt_payments table — individual payment history per debt
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS debt_payments(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          debt_id INTEGER NOT NULL,
+          amount REAL NOT NULL,
+          date TEXT NOT NULL,
+          notes TEXT,
+          expense_id INTEGER,
+          created_at TEXT NOT NULL
         )
       ''');
     } catch (_) {}
@@ -1309,6 +1328,42 @@ class DBService {
                 );
               }
             } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+
+    // P-2: Check for price spike vs last recorded price for this item
+    try {
+      final itemName = (toInsert['item_name'] as String? ?? '').trim();
+      final newAmount = (toInsert['amount'] as num?)?.toDouble() ?? 0;
+      final qty = (toInsert['quantity'] as num?)?.toDouble() ?? 1;
+      final newUnitPrice = qty > 0 ? newAmount / qty : newAmount;
+      if (itemName.isNotEmpty && newUnitPrice > 0 && !kIsWeb) {
+        // Find last recorded expense with the same item name (excluding current)
+        final prior = await db.rawQuery(
+          "SELECT amount, quantity FROM expenses WHERE item_name = ? AND deleted_at IS NULL ORDER BY date DESC, id DESC LIMIT 1",
+          [itemName],
+        );
+        if (prior.isNotEmpty) {
+          final priorAmount = (prior.first['amount'] as num?)?.toDouble() ?? 0;
+          final priorQty = (prior.first['quantity'] as num?)?.toDouble() ?? 1;
+          final priorUnitPrice =
+              priorQty > 0 ? priorAmount / priorQty : priorAmount;
+          if (priorUnitPrice > 0 && newUnitPrice > priorUnitPrice) {
+            final pct = (newUnitPrice - priorUnitPrice) / priorUnitPrice * 100;
+            final thresholdStr = await getSetting('price_alert_threshold');
+            final threshold = double.tryParse(thresholdStr ?? '') ?? 15.0;
+            if (pct >= threshold) {
+              try {
+                await NotificationService.showPriceSpikeAlert(
+                  itemName: itemName,
+                  oldPrice: priorUnitPrice,
+                  newPrice: newUnitPrice,
+                  pctIncrease: pct,
+                );
+              } catch (_) {}
+            }
           }
         }
       }
@@ -2538,6 +2593,35 @@ class DBService {
           where: 'type = ?', whereArgs: [type], orderBy: 'created_at DESC');
     }
     return db.query('debts', orderBy: 'created_at DESC');
+  }
+
+  // D-2: Debt payment history
+  static Future<void> insertDebtPayment({
+    required int debtId,
+    required double amount,
+    required String date,
+    String? notes,
+    int? expenseId,
+  }) async {
+    final db = await getDB();
+    await db.insert('debt_payments', {
+      'debt_id': debtId,
+      'amount': amount,
+      'date': date,
+      'notes': notes,
+      'expense_id': expenseId,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  static Future<List<Map<String, dynamic>>> getDebtPayments(int debtId) async {
+    final db = await getDB();
+    return db.query(
+      'debt_payments',
+      where: 'debt_id = ?',
+      whereArgs: [debtId],
+      orderBy: 'date DESC, id DESC',
+    );
   }
 
   /// Returns upcoming obligations (recurring bills, debts, goals) due between now and the given date
