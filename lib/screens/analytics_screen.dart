@@ -4859,7 +4859,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             ),
             child: Text(
               "💡 An emergency fund covers 3-6 months of expenses if you lose income. "
-              "Keep it in a high-yield savings account (GoTyme 5%, Tonik 4%, Maya 3.5%) for easy access.",
+              "Keep it in a high-yield savings account (GoTyme 5%, Tonik 4%, Maya 3.5%) for easy access. (rates as of Nov 2026 — verify before depositing)",
               style:
                   TextStyle(fontSize: 11, color: Colors.grey[700], height: 1.4),
             ),

@@ -513,7 +513,7 @@ SSS contributions (2025): 15% of MSC — Employee 5%, Employer 10%. Brackets: �
 PhilHealth: 5% of basic salary (50/50 employer/employee). Min ₱500/mo total. Max ₱5,000/mo total.
 Pag-IBIG: Employee 2%, Employer 2% of monthly salary. Max employee contribution ₱200/mo. MP2: 6-9% annual dividend, tax-free.
 BIR TRAIN Law tax brackets (annual): ₱250K exempt; ₱250K-400K: 15%; ₱400K-800K: 20%; ₱800K-2M: 25%; ₱2M-8M: 30%; above ₱8M: 35%.
-PH Digital Banks high-yield: GoTyme 5%/yr, Tonik 4%/yr, Maya 3.5%/yr, Seabank 3%/yr. All PDIC-insured up to ₱500K.
+PH Digital Banks high-yield: GoTyme 5%/yr, Tonik 4%/yr, Maya 3.5%/yr, Seabank 3%/yr. All PDIC-insured up to ₱500K. (rates as of Nov 2026 — verify before depositing)
 BSP Open Finance (OFxPERA): live since July 2025, UnionBank first participant. Brankas API available for PH bank integration.
 PH BNPL/Loan Services (2026):
 - GCash GLoan (by Fuse Lending): 1.59–6.99%/mo, 1–24 months, auto-deducted from GCash wallet. Use add_installment_plan with provider="GCash GLoan".
