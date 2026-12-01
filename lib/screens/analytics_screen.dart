@@ -112,6 +112,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Set<String> _customNeedsCats = {};
   Set<String> _customWantsCats = {};
 
+  // A-1: Year-over-year data
+  Map<String, double> _yoyThisYear = {};
+  Map<String, double> _yoyLastYear = {};
+
   @override
   void initState() {
     super.initState();
@@ -231,7 +235,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     }
     final sortedMonths = monthTotals.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
-    final last6 = Map.fromEntries(sortedMonths.take(6));
+    // A-1: In YoY mode use all months; otherwise cap at 6
+    final last6 = _chartPeriod == 'yoy'
+        ? Map.fromEntries(sortedMonths)
+        : Map.fromEntries(sortedMonths.take(6));
 
     // Daily totals for trend chart (last 30 days)
     final dailyTotals = <String, double>{};
@@ -265,6 +272,30 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       _showMarketInsights = showMarketInsights;
       _loading = false;
     });
+
+    // A-1: Compute year-over-year monthly totals (uses allExpenses regardless of period)
+    if (_chartPeriod == 'yoy') {
+      final thisYearMonths = <String, double>{};
+      final lastYearMonths = <String, double>{};
+      for (final e in allExpenses) {
+        try {
+          final d = DateTime.parse(e.date);
+          if (d.year == now.year) {
+            final key = d.month.toString().padLeft(2, '0');
+            thisYearMonths[key] = (thisYearMonths[key] ?? 0) + e.amount;
+          } else if (d.year == now.year - 1) {
+            final key = d.month.toString().padLeft(2, '0');
+            lastYearMonths[key] = (lastYearMonths[key] ?? 0) + e.amount;
+          }
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() {
+          _yoyThisYear = thisYearMonths;
+          _yoyLastYear = lastYearMonths;
+        });
+      }
+    }
 
     // Compute last-month category totals for D7 comparison
     final lastMonthKey =
@@ -843,6 +874,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               if (val == 'weekly') {
                                 setState(() => _chartPeriod = 'weekly');
                                 _loadData();
+                              } else if (val == 'yoy') {
+                                setState(() => _chartPeriod = 'yoy');
+                                _loadData();
                               } else if (val == 'payday_cycle') {
                                 if (_paydayDate == 1) {
                                   await _showPaydaySetupDialog();
@@ -884,21 +918,24 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               label: Text(
                                 _chartPeriod == 'weekly'
                                     ? 'This Week'
-                                    : _chartPeriod == 'payday_cycle'
-                                        ? 'Payday (${_paydayDate}th)'
-                                        : _chartPeriod == 'pick_month' &&
-                                                _pickedMonth != null
-                                            ? DateFormat('MMM yyyy')
-                                                .format(_pickedMonth!)
-                                            : _chartPeriod == 'custom' &&
-                                                    _customStart != null &&
-                                                    _customEnd != null
-                                                ? '${DateFormat('M/d').format(_customStart!)}–${DateFormat('M/d').format(_customEnd!)}'
-                                                : 'More ▾',
+                                    : _chartPeriod == 'yoy'
+                                        ? 'Year vs Last Year'
+                                        : _chartPeriod == 'payday_cycle'
+                                            ? 'Payday (${_paydayDate}th)'
+                                            : _chartPeriod == 'pick_month' &&
+                                                    _pickedMonth != null
+                                                ? DateFormat('MMM yyyy')
+                                                    .format(_pickedMonth!)
+                                                : _chartPeriod == 'custom' &&
+                                                        _customStart != null &&
+                                                        _customEnd != null
+                                                    ? '${DateFormat('M/d').format(_customStart!)}–${DateFormat('M/d').format(_customEnd!)}'
+                                                    : 'More ▾',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: [
                                     'weekly',
+                                    'yoy',
                                     'payday_cycle',
                                     'pick_month',
                                     'custom'
@@ -912,6 +949,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               const PopupMenuItem(
                                   value: 'weekly',
                                   child: Text('This Week',
+                                      style: TextStyle(fontSize: 13))),
+                              const PopupMenuItem(
+                                  value: 'yoy',
+                                  child: Text('Year vs Last Year',
                                       style: TextStyle(fontSize: 13))),
                               const PopupMenuItem(
                                   value: 'payday_cycle',
@@ -1648,6 +1689,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       // ── PERIOD COMPARISON TOOL ──────────────────────────
                       _PeriodComparisonWidget(allExpenses: _expenses),
                       const SizedBox(height: 8),
+
+                      // A-1: Year-over-Year grouped bar chart
+                      if (_chartPeriod == 'yoy') ...[
+                        _buildYoYChart(),
+                        const SizedBox(height: 8),
+                      ],
 
                       // Monthly Bar Chart
                       if (monthly.length >= 2 && _showAdvancedCharts) ...[
@@ -5120,6 +5167,152 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  // A-1: Year-over-year grouped bar chart
+  Widget _buildYoYChart() {
+    final cs = Theme.of(context).colorScheme;
+    final now = DateTime.now();
+    final thisYear = now.year;
+    final lastYear = now.year - 1;
+
+    // Build 12-month data for both years
+    final months = List.generate(12, (i) => (i + 1).toString().padLeft(2, '0'));
+
+    double totalThis = 0;
+    double totalLast = 0;
+    for (final m in months) {
+      totalThis += _yoyThisYear[m] ?? 0;
+      totalLast += _yoyLastYear[m] ?? 0;
+    }
+
+    final pctChange =
+        totalLast > 0 ? ((totalThis - totalLast) / totalLast * 100) : 0.0;
+    final pctStr = pctChange >= 0
+        ? '+${pctChange.toStringAsFixed(1)}%'
+        : '${pctChange.toStringAsFixed(1)}%';
+    final fmt = NumberFormat('#,##0.00');
+
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Year vs Last Year ($lastYear vs $thisYear)',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 200,
+              child: BarChart(
+                BarChartData(
+                  groupsSpace: 6,
+                  gridData: const FlGridData(show: false),
+                  borderData: FlBorderData(show: false),
+                  titlesData: FlTitlesData(
+                    leftTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false)),
+                    topTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false)),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        getTitlesWidget: (val, _) {
+                          final idx = val.toInt();
+                          if (idx < 0 || idx >= 12) return const SizedBox();
+                          return Text(
+                            _monthNames[idx + 1],
+                            style: const TextStyle(fontSize: 9),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  barGroups: List.generate(12, (i) {
+                    final m = months[i];
+                    final thisVal = _yoyThisYear[m] ?? 0;
+                    final lastVal = _yoyLastYear[m] ?? 0;
+                    return BarChartGroupData(
+                      x: i,
+                      barsSpace: 2,
+                      barRods: [
+                        BarChartRodData(
+                          toY: lastVal,
+                          color: Colors.grey.shade400,
+                          width: 10,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                        BarChartRodData(
+                          toY: thisVal,
+                          color: cs.primary,
+                          width: 10,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ],
+                    );
+                  }),
+                  barTouchData: BarTouchData(
+                    touchTooltipData: BarTouchTooltipData(
+                      getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                        final m = months[groupIndex];
+                        final label = rodIndex == 0
+                            ? '$lastYear ${_monthNames[groupIndex + 1]}'
+                            : '$thisYear ${_monthNames[groupIndex + 1]}';
+                        final val = rodIndex == 0
+                            ? (_yoyLastYear[m] ?? 0)
+                            : (_yoyThisYear[m] ?? 0);
+                        return BarTooltipItem(
+                          '$label\n₱${fmt.format(val)}',
+                          TextStyle(
+                              color: rodIndex == 0
+                                  ? Colors.grey.shade700
+                                  : cs.primary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            // Legend
+            Row(
+              children: [
+                Container(width: 12, height: 12, color: Colors.grey.shade400),
+                const SizedBox(width: 4),
+                Text('$lastYear', style: const TextStyle(fontSize: 11)),
+                const SizedBox(width: 12),
+                Container(width: 12, height: 12, color: cs.primary),
+                const SizedBox(width: 4),
+                Text('$thisYear', style: const TextStyle(fontSize: 11)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // Summary line
+            Text(
+              'This year: ₱${fmt.format(totalThis)} vs Last year: ₱${fmt.format(totalLast)} ($pctStr)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: pctChange > 0
+                    ? Colors.red.shade700
+                    : pctChange < 0
+                        ? Colors.green.shade700
+                        : cs.onSurface,
+              ),
+            ),
+          ],
         ),
       ),
     );
