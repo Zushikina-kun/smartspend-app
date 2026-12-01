@@ -1,9 +1,9 @@
 # SmartSpend
 
 **AI-Assisted Financial Tracking & Advisory for Filipinos**  
-Version v3.5.2 | Lucid Frame | Academic Year 2026–2027, 1st Semester
+Version v3.5.8 | Lucid Frame | Academic Year 2026–2027, 1st Semester
 
-[![Download](https://img.shields.io/badge/Download-v3.5.2-00C896?style=for-the-badge&logo=android)](https://github.com/Zushikina-kun/smartspend-app/releases/latest)
+[![Download](https://img.shields.io/badge/Download-v3.5.8-00C896?style=for-the-badge&logo=android)](https://github.com/Zushikina-kun/smartspend-app/releases/latest)
 [![Website](https://img.shields.io/badge/Website-smartspend-00C896?style=for-the-badge&logo=googlechrome)](https://zushikina-kun.github.io/smartspend-app/)
 
 ---
@@ -26,14 +26,14 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
 
 ---
 
-## What's New in v3.5.2
+## What's New in v3.5.8
 
-- 🤖 **16 AI Models** — full OpenRouter individual model routing with corrected model IDs
-- 🔄 **15-model continuous fallback chain** — walks best→worst without stopping; every model in the chain is tried before giving up
-- 📋 **BIR Tax Reminders** — quarterly deadlines, income tax estimator, percentage tax calculator, local notifications
-- 🏠 **Home Menu Entry** — Tax Calculator accessible from Quick Access Hub
-- 👁️ **Vision model priority** — OCR receipt parsing prefers vision-capable models first
-- ⚡ **Voice speed routing** — voice commands prefer fast/low-latency models
+- 🔐 **OTP Security** — Phone OTP verification via Firebase SMS when adding/changing phone number; email verification flow after registration
+- 💰 **Wallet Integrity System** — every expense records wallet deduction; deleting/editing an expense auto-reverses or adjusts the wallet delta; biometric/PIN gate on balance edits; divergence indicator with snapshot restore
+- 📅 **Flexible Installment Schedules** — `payment_schedule_json` supports variable BNPL promo amounts per period (e.g. months 1–3 = ₱2,200, months 4–12 = ₱1,600)
+- 🧾 **Taxpayer Type Selector** — non-VAT / VAT / professional / mixed-income selector in Tax screen with correct BIR deadline sets per type
+- 🗑️ **Expense Soft-Delete** — 30-day recycle bin with Restore and Purge buttons; "Recently Deleted" filter chip; auto-purge after 30 days
+- 🔧 **15 Audit Fixes** — OCR/voice model routing, Cerebras excluded from fast pool, SMS toggle hidden, stable APK asset names, website version badges, README model counts corrected
 
 **Final Defense Date:** November 20, 2026 at 11:00 AM *(completed)*
 
@@ -62,7 +62,7 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
   <img src="docs/images/screenshots/Figure_3.10_Local_AI_Setup.jpg" width="200" alt="Local AI Setup"/>
 </p>
 
-*Screenshots from v3.1.1 (October 2026). See [docs/images/screenshots/](docs/images/screenshots/) for full resolution.*
+*Screenshots from v3.5.8 (November 2026). See [docs/images/screenshots/](docs/images/screenshots/) for full resolution.*
 
 ---
 
@@ -70,7 +70,7 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
 
 ### Core Tracking
 - 🎙️ **7 Input Methods** — Voice, OCR receipt scan, barcode, manual entry, batch screenshots (40+ platforms), bank CSV paste, natural language chat
-- 🤖 **Peso AI** — 34 agentic action types via natural language in Taglish or English with 16 AI models across 5 providers
+- 🤖 **Peso AI** — 34 agentic action types via natural language in Taglish or English with 19 AI models across 5 providers
 - 📱 **Use Without Account** — start immediately, no sign-up required; data stays on device
 - 🔒 **Local AI Mode** — connect to Ollama, LM Studio, or Jan on your PC; zero cloud exposure
 
@@ -82,7 +82,7 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
 - 📈 **Price Intelligence** — track prices across stores, spot trends, find best deals
 
 ### Filipino-Specific Features
-- 📋 **BIR Tax Reminders** ⭐ NEW in v3.5.2
+- 📋 **BIR Tax Reminders**
   - Quarterly deadlines (Q1 Apr 15, Q2 Aug 15, Q3 Nov 15, Q4 Jan 30, Annual ITR Apr 15)
   - Income tax estimator (TRAIN Law — 8% flat rate vs. graduated)
   - Quarterly percentage tax calculator (2551Q — 3% flat rate)
@@ -92,7 +92,7 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
 - 🚗 **LTO Vehicle Renewal** — registration dates, fee calculator, reminders
 - 🏦 **PH Banks Database** — 20 banks, 5 digital banks, e-wallets, investment options comparison
 - 🏅 **Paluwagan Tracker** — rotating savings group management
-- 💱 **57 currencies** with live exchange rates
+- 💱 **34+ currencies** with live exchange rates
 - 🌏 **OFW Tools** — remittance tracking, Balikbayan box tracker
 
 ### Gamification & Engagement
@@ -119,7 +119,7 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
 
 ## AI Models
 
-SmartSpend integrates **16 AI models** across multiple providers with intelligent auto-fallback. Auto mode walks the full chain best→worst without stopping until a model responds.
+SmartSpend integrates **19 AI models** across multiple providers with intelligent auto-fallback. Auto mode walks the full chain best→worst without stopping until a model responds.
 
 ### Automatic Fallback Chain
 
@@ -207,7 +207,7 @@ All models support SmartSpend's 34 agentic actions via tool calling:
 | Component | Technology |
 |-----------|-----------|
 | Framework | Flutter (Dart) |
-| AI Engine | 16 models across 5 providers — Gemini, OpenRouter, Groq, Cerebras, Custom Local — 34 agentic actions, automatic fallback chain |
+| AI Engine | 19 models across 5 providers — Gemini, OpenRouter, Groq, Cerebras, Custom Local — 34 agentic actions, automatic fallback chain |
 | Local DB | SQLite via sqflite (v14 schema, 26+ tables) |
 | Cloud | Firebase Auth + Firestore + Remote Config + Crashlytics + App Check |
 | OCR | Google ML Kit Text Recognition |
@@ -320,6 +320,7 @@ SmartSpend is a capstone research project at Lorma Colleges (AY 2026–2027, 1st
 
 | Version | Highlights |
 |---------|-----------|
+| **3.5.8** | 🔐 OTP security, wallet integrity system, flexible installment schedules, taxpayer type selector, expense soft-delete, 15 audit fixes |
 | **3.5.2** | 🔄 Corrected OR model IDs, 15-model continuous fallback chain, BIR tax reminders, vision + fast model routing |
 | **3.5.1** | Update cache fix, voice input Completer fix |
 | **3.5.0** | Net worth tracker, government receipt OCR, savings streak, weekly challenges |
