@@ -117,7 +117,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                         icon: Icon(Icons.arrow_upward)),
                     ButtonSegment(
                         value: false,
-                        label: Text("Income"),
+                        label: Text("Income / Allowance"),
                         icon: Icon(Icons.arrow_downward)),
                   ],
                   selected: {isExpense},

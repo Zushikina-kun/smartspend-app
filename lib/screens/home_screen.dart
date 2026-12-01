@@ -1747,7 +1747,7 @@ class _QuickAccessHubState extends State<_QuickAccessHub> {
           ),
           (
             Icons.account_balance_wallet_outlined,
-            "Income",
+            "Income / Allowance",
             "Log and view income sources",
             Colors.blue,
             () => _go(const IncomeScreen())
