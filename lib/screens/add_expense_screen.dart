@@ -87,6 +87,11 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   List<Budget> _budgets = [];
   Map<String, double> _catSpentThisMonth = {};
 
+  // ── E-2: EXPENSE SPLIT ────────────────────────────────────────────────────
+  bool _isSplit = false;
+  // Each entry: {category, amount, payment_method, notes}
+  final List<Map<String, dynamic>> _splits = [];
+
   @override
   void initState() {
     super.initState();
@@ -459,6 +464,17 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       return;
     }
 
+    // E-2: Validate split totals before saving
+    if (_isSplit && _splits.isNotEmpty) {
+      final splitTotal = _splits.fold<double>(
+          0, (s, row) => s + ((row['amount'] as double?) ?? 0));
+      if ((splitTotal - amount).abs() > 0.01) {
+        _showError(
+            "Split amounts (₱${splitTotal.toStringAsFixed(2)}) must equal the total expense (₱${amount.toStringAsFixed(2)}).");
+        return;
+      }
+    }
+
     // ── DUPLICATE WARNING ─────────────────────────────────────────────────────
     // Warn if the same item + amount was already logged today — soft block,
     // user can still proceed. Only fires for today's entries.
@@ -797,6 +813,23 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         }
       } catch (_) {}
 
+      // E-2: Insert splits if split mode is active and splits are non-empty
+      if (_isSplit && _splits.isNotEmpty) {
+        try {
+          final db = await DBService.getDB();
+          final lastRows = await db
+              .rawQuery('SELECT id FROM expenses ORDER BY id DESC LIMIT 1');
+          if (lastRows.isNotEmpty) {
+            final expenseId = lastRows.first['id'] as int;
+            await DBService.insertExpenseSplits(
+                expenseId,
+                _splits
+                    .where((s) => ((s['amount'] as double?) ?? 0) > 0)
+                    .toList());
+          }
+        } catch (_) {}
+      }
+
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) _showError("Failed to save: $e");
@@ -882,6 +915,199 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         setState(() => _photoPath = file.path);
       }
     } catch (_) {}
+  }
+
+  // E-2: Build split expense section
+  Widget _buildSplitSection() {
+    final cs = Theme.of(context).colorScheme;
+    final totalAmt = double.tryParse(_amountCtrl.text.trim()) ?? 0;
+    final splitTotal = _splits.fold<double>(
+        0, (s, row) => s + ((row['amount'] as double?) ?? 0));
+    final remaining = totalAmt - splitTotal;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.call_split,
+                size: 16, color: cs.onSurface.withValues(alpha: 0.6)),
+            const SizedBox(width: 6),
+            const Text('Split expense',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+            const Spacer(),
+            Switch(
+              value: _isSplit,
+              onChanged: (v) {
+                setState(() {
+                  _isSplit = v;
+                  if (v && _splits.isEmpty) {
+                    _splits.add({
+                      'category': _selectedCategory,
+                      'amount': totalAmt > 0 ? totalAmt : 0.0,
+                      'payment_method': _selectedPayment,
+                      'notes': '',
+                    });
+                  }
+                });
+              },
+            ),
+          ],
+        ),
+        if (_isSplit) ...[
+          const SizedBox(height: 8),
+          if (totalAmt > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Text(
+                    'Total: ₱${totalAmt.toStringAsFixed(2)}  '
+                    'Split: ₱${splitTotal.toStringAsFixed(2)}  ',
+                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
+                  Text(
+                    remaining.abs() < 0.01
+                        ? '✓ Balanced'
+                        : remaining > 0
+                            ? '₱${remaining.toStringAsFixed(2)} unassigned'
+                            : '⚠️ Over by ₱${(-remaining).toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color:
+                          remaining.abs() < 0.01 ? Colors.green : Colors.orange,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ..._splits.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final row = entry.value;
+            return _buildSplitRow(idx, row, cs);
+          }),
+          TextButton.icon(
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('Add split', style: TextStyle(fontSize: 12)),
+            onPressed: () {
+              setState(() {
+                _splits.add({
+                  'category': _selectedCategory,
+                  'amount': 0.0,
+                  'payment_method': _selectedPayment,
+                  'notes': '',
+                });
+              });
+            },
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSplitRow(int idx, Map<String, dynamic> row, ColorScheme cs) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('Split ${idx + 1}',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600, fontSize: 12)),
+              const Spacer(),
+              if (_splits.length > 1)
+                InkWell(
+                  onTap: () => setState(() => _splits.removeAt(idx)),
+                  child: Icon(Icons.close, size: 16, color: Colors.grey[500]),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  value: _categories.contains(row['category'] as String?)
+                      ? row['category'] as String
+                      : _categories.first,
+                  decoration: const InputDecoration(
+                    labelText: 'Category',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  ),
+                  style: const TextStyle(fontSize: 12),
+                  items: _categories
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .toList(),
+                  onChanged: (v) => setState(() => row['category'] = v),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 90,
+                child: TextFormField(
+                  initialValue: row['amount'] != null && row['amount'] != 0.0
+                      ? (row['amount'] as double).toStringAsFixed(2)
+                      : '',
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: '₱ Amount',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  ),
+                  style: const TextStyle(fontSize: 12),
+                  onChanged: (v) =>
+                      setState(() => row['amount'] = double.tryParse(v) ?? 0.0),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<String>(
+            value: _paymentMethods.contains(row['payment_method'] as String?)
+                ? row['payment_method'] as String
+                : 'Cash',
+            decoration: const InputDecoration(
+              labelText: 'Payment method',
+              isDense: true,
+              border: OutlineInputBorder(),
+              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            ),
+            style: const TextStyle(fontSize: 12),
+            items: _paymentMethods
+                .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                .toList(),
+            onChanged: (v) => setState(() => row['payment_method'] = v),
+          ),
+          const SizedBox(height: 6),
+          TextFormField(
+            initialValue: row['notes'] as String? ?? '',
+            decoration: const InputDecoration(
+              labelText: 'Notes (optional)',
+              isDense: true,
+              border: OutlineInputBorder(),
+              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            ),
+            style: const TextStyle(fontSize: 12),
+            onChanged: (v) => setState(() => row['notes'] = v),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildPhotoSection() {
@@ -1653,6 +1879,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
             // Tags
             _buildTagsSection(),
+            const SizedBox(height: 20),
+
+            // E-2: Split expense toggle
+            _buildSplitSection(),
             const SizedBox(height: 20),
 
             ElevatedButton.icon(

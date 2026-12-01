@@ -55,38 +55,52 @@ class _BudgetScreenState extends State<BudgetScreen> {
     }
 
     final budgets = await DBService.getBudgets();
+    // Load all expenses for the current month (broadest window); period
+    // filtering below will narrow further per-budget as needed.
     final expenses = await DBService.getExpenses(month: _currentMonth);
+    // Also fetch a wider set for weekly/daily budgets that look back only days
+    final allCurrentExpenses = await DBService.getExpenses();
     final income = await DBService.getMonthlyIncome();
     final cats = await CategoryService.getAll();
     // U8: build category totals for suggestion card (all-time for richer data)
-    final allExpenses = await DBService.getExpenses();
     final catTotals = <String, double>{};
-    for (final e in allExpenses) {
+    for (final e in allCurrentExpenses) {
       catTotals[e.category] = (catTotals[e.category] ?? 0) + e.amount;
     }
 
-    // Payday-cycle budget period: bimonthly users (15th & 30th) reset budgets
-    // on the 1st and 15th, so only count spending since the current period
-    // start. getExpenses(month:) already returns the current calendar month;
-    // for a bimonthly user on/after the 15th this filters out the 1st–14th.
-    final incomeFreq =
-        await DBService.getSetting('income_frequency') ?? 'monthly';
-    final periodStart = budgetPeriodStart(DateTime.now(), incomeFreq)
-        .toIso8601String()
-        .substring(0, 10);
-
+    // B-1: Per-budget period-aware spending calculation
+    final now = DateTime.now();
     final spent = <String, double>{};
-    for (final e in expenses) {
-      if (e.date.compareTo(periodStart) >= 0) {
-        spent[e.category] = (spent[e.category] ?? 0) + e.amount;
+    for (final b in budgets) {
+      final (start, end) = budgetWindowForPeriod(now, b.period);
+      // For monthly budgets also respect the payday cycle
+      String effectiveStart = start;
+      if (b.period == 'monthly') {
+        final incomeFreq =
+            await DBService.getSetting('income_frequency') ?? 'monthly';
+        final cycleStart = budgetPeriodStart(now, incomeFreq)
+            .toIso8601String()
+            .substring(0, 10);
+        if (cycleStart.compareTo(start) > 0) effectiveStart = cycleStart;
       }
+      // Pick the right source list: for monthly use pre-filtered list; others need all
+      final src = (b.period == 'monthly') ? expenses : allCurrentExpenses;
+      double catSpent = 0;
+      for (final e in src) {
+        if (e.category == b.category &&
+            e.date.compareTo(effectiveStart) >= 0 &&
+            e.date.compareTo(end) <= 0) {
+          catSpent += e.amount;
+        }
+      }
+      spent[b.category] = catSpent;
     }
 
     // U8: compute monthly averages for suggestion (total ÷ months of data)
     Map<String, double> suggestions = {};
-    if (allExpenses.isNotEmpty && budgets.isEmpty) {
+    if (allCurrentExpenses.isNotEmpty && budgets.isEmpty) {
       // Find date range to compute months of data
-      final dates = allExpenses.map((e) => e.date).toList()..sort();
+      final dates = allCurrentExpenses.map((e) => e.date).toList()..sort();
       final firstDate = DateTime.tryParse(dates.first) ?? DateTime.now();
       final months =
           (DateTime.now().difference(firstDate).inDays / 30).clamp(1.0, 24.0);
@@ -132,6 +146,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         text: existing != null && existing.isPercentage
             ? existing.percentageValue.toStringAsFixed(0)
             : '');
+    String selectedPeriod = existing?.period ?? 'monthly';
 
     showDialog(
       context: context,
@@ -220,6 +235,22 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         ),
                     ],
                   ),
+                // B-1: Period dropdown
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: selectedPeriod,
+                  decoration: const InputDecoration(labelText: 'Period'),
+                  items: const [
+                    DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
+                    DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
+                    DropdownMenuItem(
+                        value: 'biweekly',
+                        child: Text('Biweekly (1st & 15th)')),
+                    DropdownMenuItem(value: 'daily', child: Text('Daily')),
+                  ],
+                  onChanged: (v) =>
+                      setDialogState(() => selectedPeriod = v ?? 'monthly'),
+                ),
               ],
             ),
           ),
@@ -276,7 +307,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
                 await DBService.setBudget(
                     existing?.category ?? selectedCategory, amount,
-                    isPercentage: isPercentage, percentageValue: pctValue);
+                    isPercentage: isPercentage,
+                    percentageValue: pctValue,
+                    period: selectedPeriod);
                 if (mounted) Navigator.pop(ctx);
                 _loadData();
               },
@@ -606,6 +639,44 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                                                     context)
                                                                 .colorScheme
                                                                 .primary,
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .w500),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                  // B-1: period label (only for non-monthly)
+                                                  if (b.period !=
+                                                      'monthly') ...[
+                                                    const SizedBox(width: 6),
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 6,
+                                                          vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.teal
+                                                            .withValues(
+                                                                alpha: 0.12),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(8),
+                                                        border: Border.all(
+                                                            color: Colors.teal
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.3)),
+                                                      ),
+                                                      child: Text(
+                                                        b.period == 'weekly'
+                                                            ? 'Weekly'
+                                                            : b.period ==
+                                                                    'biweekly'
+                                                                ? 'Biweekly'
+                                                                : 'Daily',
+                                                        style: const TextStyle(
+                                                            fontSize: 10,
+                                                            color: Colors.teal,
                                                             fontWeight:
                                                                 FontWeight
                                                                     .w500),

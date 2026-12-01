@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 import '../services/db_service.dart';
 
 class InvestmentScreen extends StatefulWidget {
@@ -45,7 +47,11 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
 
   Future<void> _load() async {
     final rows = await DBService.getInvestments();
-    if (mounted) setState(() { _investments = rows; _loading = false; });
+    if (mounted)
+      setState(() {
+        _investments = rows;
+        _loading = false;
+      });
   }
 
   double get _totalInvested => _investments.fold(0.0, (sum, r) {
@@ -116,21 +122,121 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
               final price = double.tryParse(ctrl.text);
               if (price == null || price < 0) return;
               Navigator.pop(ctx);
-              await DBService.updateInvestment(
-                  inv['id'] as int, {'current_price': price});
+              await DBService.updateInvestment(inv['id'] as int,
+                  {'current_price': price, '_price_source': 'manual'});
               await _load();
             },
             child: const Text('Save'),
           ),
         ],
       ),
+    );
+  }
+
+  // INV-1: Fetch and update price from PSE (phisix) or CoinGecko
+  Future<void> _refreshPrice(Map<String, dynamic> inv) async {
+    final type = (inv['type'] as String? ?? '').toUpperCase();
+    final ticker = (inv['ticker'] as String? ?? '').trim();
+    if (ticker.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('No ticker symbol set for this investment.')));
+      }
+      return;
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Fetching price for $ticker...'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2)));
+    }
+    try {
+      double? price;
+      String source;
+      if (type == 'PSE') {
+        final uri = Uri.parse(
+            'https://phisix-api3.appspot.com/stocks/${ticker.toUpperCase()}.json');
+        final resp = await http.get(uri).timeout(const Duration(seconds: 10));
+        if (resp.statusCode == 200) {
+          final jsonMap = jsonDecode(resp.body) as Map<String, dynamic>;
+          final stock = jsonMap['stock'] as List?;
+          if (stock != null && stock.isNotEmpty) {
+            final priceData = stock.first['price'] as Map<String, dynamic>?;
+            final amount = priceData?['amount'];
+            price = (amount as num?)?.toDouble();
+          }
+        }
+        source = 'phisix';
+      } else if (type == 'CRYPTO') {
+        final uri = Uri.parse(
+            'https://api.coingecko.com/api/v3/simple/price?ids=${ticker.toLowerCase()}&vs_currencies=php');
+        final resp = await http.get(uri).timeout(const Duration(seconds: 10));
+        if (resp.statusCode == 200) {
+          final jsonMap = jsonDecode(resp.body) as Map<String, dynamic>;
+          final coinData =
+              jsonMap[ticker.toLowerCase()] as Map<String, dynamic>?;
+          final phpPrice = coinData?['php'];
+          price = (phpPrice as num?)?.toDouble();
+        }
+        source = 'coingecko';
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text(
+                  'Auto-refresh is only available for PSE stocks and Crypto.'),
+              behavior: SnackBarBehavior.floating));
+        }
+        return;
+      }
+      if (price == null || price <= 0) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Could not fetch price for $ticker. Please update manually.'),
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(
+                label: 'Update', onPressed: () => _showUpdatePriceDialog(inv)),
+          ));
+        }
+        return;
+      }
+      await DBService.updateInvestment(
+          inv['id'] as int, {'current_price': price, '_price_source': source});
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              '$ticker updated to ₱${price.toStringAsFixed(4)} (via $source)'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.green,
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('API error for $ticker. Update manually?'),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+              label: 'Update', onPressed: () => _showUpdatePriceDialog(inv)),
+        ));
+      }
+    }
+  }
+
+  // INV-1: Show price history chart bottom sheet
+  void _showPriceHistory(Map<String, dynamic> inv) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => _PriceHistorySheet(inv: inv),
     );
   }
 
@@ -143,7 +249,8 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
     final fmt = NumberFormat('#,##0.00');
 
     return Scaffold(
-      appBar: AppBar(title: Text(AppLocalizations.of(context)!.investmentScreenTitle)),
+      appBar: AppBar(
+          title: Text(AppLocalizations.of(context)!.investmentScreenTitle)),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showForm(),
         child: const Icon(Icons.add),
@@ -155,12 +262,12 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    _buildSummaryCard(
-                        fmt, gainLoss, gainPct, isPositive),
+                    _buildSummaryCard(fmt, gainLoss, gainPct, isPositive),
                     const SizedBox(height: 16),
                     if (_currentValue > 0) _buildPieChart(),
                     const SizedBox(height: 16),
-                    ..._investments.map((inv) => _buildInvestmentTile(inv, fmt)),
+                    ..._investments
+                        .map((inv) => _buildInvestmentTile(inv, fmt)),
                     const SizedBox(height: 80),
                   ],
                 ),
@@ -203,8 +310,8 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
               children: [
                 _summaryItem('Total Invested', '₱${fmt.format(_totalInvested)}',
                     Colors.blueGrey),
-                _summaryItem('Current Value',
-                    '₱${fmt.format(_currentValue)}', Colors.blue),
+                _summaryItem('Current Value', '₱${fmt.format(_currentValue)}',
+                    Colors.blue),
                 _summaryItem(
                   'Gain / Loss',
                   '${isPositive ? '+' : ''}₱${fmt.format(gainLoss)}\n'
@@ -223,8 +330,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
         const SizedBox(height: 2),
         Text(value,
             style: TextStyle(
@@ -245,7 +351,8 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       return PieChartSectionData(
         value: e.value,
         title: '${e.key}\n${pct.toStringAsFixed(1)}%',
-        titleStyle: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+        titleStyle: const TextStyle(
+            fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
         color: color,
         radius: 70,
       );
@@ -302,8 +409,7 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
     );
   }
 
-  Widget _buildInvestmentTile(
-      Map<String, dynamic> inv, NumberFormat fmt) {
+  Widget _buildInvestmentTile(Map<String, dynamic> inv, NumberFormat fmt) {
     final shares = (inv['shares_or_units'] as num?)?.toDouble() ?? 0;
     final buy = (inv['buy_price'] as num?)?.toDouble() ?? 0;
     final cur = (inv['current_price'] as num?)?.toDouble() ?? 0;
@@ -383,6 +489,25 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               ),
+              // INV-1: Price History button
+              IconButton(
+                icon: Icon(Icons.show_chart, size: 18, color: Colors.grey[600]),
+                tooltip: 'Price History',
+                onPressed: () => _showPriceHistory(inv),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              ),
+              // INV-1: Refresh from API (PSE / Crypto only)
+              if ((inv['type'] as String? ?? '').toUpperCase() == 'PSE' ||
+                  (inv['type'] as String? ?? '').toUpperCase() == 'CRYPTO')
+                IconButton(
+                  icon: Icon(Icons.refresh, size: 18, color: Colors.blue[600]),
+                  tooltip: 'Refresh from API',
+                  onPressed: () => _refreshPrice(inv),
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                ),
             ],
           ),
         ),
@@ -431,18 +556,14 @@ class _InvestmentFormState extends State<_InvestmentForm> {
     _nameCtrl = TextEditingController(text: e?['name'] as String? ?? '');
     _tickerCtrl = TextEditingController(text: e?['ticker'] as String? ?? '');
     _sharesCtrl = TextEditingController(
-        text: e != null
-            ? (e['shares_or_units'] as num?)?.toString() ?? ''
-            : '');
+        text:
+            e != null ? (e['shares_or_units'] as num?)?.toString() ?? '' : '');
     _buyPriceCtrl = TextEditingController(
         text: e != null ? (e['buy_price'] as num?)?.toString() ?? '' : '');
     _curPriceCtrl = TextEditingController(
-        text: e != null
-            ? (e['current_price'] as num?)?.toString() ?? ''
-            : '');
+        text: e != null ? (e['current_price'] as num?)?.toString() ?? '' : '');
     _notesCtrl = TextEditingController(text: e?['notes'] as String? ?? '');
-    _selectedType =
-        (e?['type'] as String?) ?? widget.types.first;
+    _selectedType = (e?['type'] as String?) ?? widget.types.first;
     final dateStr = e?['buy_date'] as String?;
     if (dateStr != null && dateStr.isNotEmpty) {
       _buyDate = DateTime.tryParse(dateStr);
@@ -544,8 +665,7 @@ class _InvestmentFormState extends State<_InvestmentForm> {
                   decoration: const InputDecoration(
                       labelText: 'Type', border: OutlineInputBorder()),
                   items: widget.types
-                      .map((t) =>
-                          DropdownMenuItem(value: t, child: Text(t)))
+                      .map((t) => DropdownMenuItem(value: t, child: Text(t)))
                       .toList(),
                   onChanged: (v) {
                     if (v != null) setState(() => _selectedType = v);
@@ -565,8 +685,8 @@ class _InvestmentFormState extends State<_InvestmentForm> {
                 // Shares / Units
                 TextFormField(
                   controller: _sharesCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
                       labelText: 'Shares / Units',
                       border: OutlineInputBorder()),
@@ -581,8 +701,8 @@ class _InvestmentFormState extends State<_InvestmentForm> {
                 // Buy price
                 TextFormField(
                   controller: _buyPriceCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
                       labelText: 'Buy Price',
                       prefixText: '₱ ',
@@ -598,8 +718,8 @@ class _InvestmentFormState extends State<_InvestmentForm> {
                 // Current price
                 TextFormField(
                   controller: _curPriceCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
                       labelText: 'Current Price',
                       prefixText: '₱ ',
@@ -618,8 +738,7 @@ class _InvestmentFormState extends State<_InvestmentForm> {
                   borderRadius: BorderRadius.circular(4),
                   child: InputDecorator(
                     decoration: const InputDecoration(
-                        labelText: 'Buy Date',
-                        border: OutlineInputBorder()),
+                        labelText: 'Buy Date', border: OutlineInputBorder()),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -673,8 +792,7 @@ class _InvestmentFormState extends State<_InvestmentForm> {
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white))
+                                    strokeWidth: 2, color: Colors.white))
                             : Text(isEdit ? 'Save Changes' : 'Add Investment'),
                       ),
                     ),
@@ -686,5 +804,198 @@ class _InvestmentFormState extends State<_InvestmentForm> {
         ),
       ),
     );
+  }
+}
+
+// INV-1: Price History bottom sheet with LineChart
+class _PriceHistorySheet extends StatefulWidget {
+  final Map<String, dynamic> inv;
+  const _PriceHistorySheet({required this.inv});
+
+  @override
+  State<_PriceHistorySheet> createState() => _PriceHistorySheetState();
+}
+
+class _PriceHistorySheetState extends State<_PriceHistorySheet> {
+  List<Map<String, dynamic>> _history = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final id = widget.inv['id'] as int?;
+    if (id == null) return;
+    final rows = await DBService.getInvestmentPriceHistory(id);
+    if (mounted) setState(() { _history = rows; _loading = false; });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ticker = widget.inv['ticker'] as String? ?? widget.inv['name'] as String? ?? '';
+    final cs = Theme.of(context).colorScheme;
+    return DraggableScrollableSheet(
+      initialChildSize: 0.55,
+      minChildSize: 0.35,
+      maxChildSize: 0.9,
+      expand: false,
+      builder: (_, scrollCtrl) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36, height: 4,
+                decoration: BoxDecoration(
+                    color: Colors.grey[300],
+                    borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(Icons.show_chart, size: 18),
+                const SizedBox(width: 8),
+                Text('Price History — $ticker',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                const Spacer(),
+                Text('${_history.length} record(s)',
+                    style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (_loading)
+              const Expanded(child: Center(child: CircularProgressIndicator()))
+            else if (_history.isEmpty)
+              const Expanded(
+                child: Center(
+                  child: Text('No price history yet.\nUpdate the price to start tracking.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey)),
+                ),
+              )
+            else
+              Expanded(
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 180,
+                      child: _buildChart(cs),
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: ListView.separated(
+                        controller: scrollCtrl,
+                        itemCount: _history.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (_, i) {
+                          final row = _history[_history.length - 1 - i]; // newest first
+                          final price = (row['price'] as num?)?.toDouble() ?? 0;
+                          final ts = row['recorded_at'] as String? ?? '';
+                          final dt = DateTime.tryParse(ts)?.toLocal();
+                          final src = row['source'] as String? ?? 'manual';
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('₱${price.toStringAsFixed(4)}',
+                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                      Text(src,
+                                          style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                                    ],
+                                  ),
+                                ),
+                                if (dt != null)
+                                  Text(
+                                    DateFormat('MMM d, yyyy · h:mm a').format(dt),
+                                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChart(ColorScheme cs) {
+    if (_history.length < 2) {
+      return Center(
+        child: Text('Need at least 2 data points for chart.',
+            style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+      );
+    }
+    final prices = _history.map((r) => (r['price'] as num).toDouble()).toList();
+    final spots = prices.asMap().entries
+        .map((e) => FlSpot(e.key.toDouble(), e.value))
+        .toList();
+    final minY = prices.reduce((a, b) => a < b ? a : b);
+    final maxY = prices.reduce((a, b) => a > b ? a : b);
+    return LineChart(LineChartData(
+      gridData: const FlGridData(show: false),
+      borderData: FlBorderData(show: false),
+      titlesData: FlTitlesData(
+        leftTitles: AxisTitles(
+          sideTitles: SideTitles(
+            showTitles: true,
+            reservedSize: 50,
+            getTitlesWidget: (v, _) => Text('₱${v.toStringAsFixed(2)}',
+                style: const TextStyle(fontSize: 9)),
+          ),
+        ),
+        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+        bottomTitles: AxisTitles(
+          sideTitles: SideTitles(
+            showTitles: true,
+            reservedSize: 20,
+            getTitlesWidget: (v, _) {
+              final idx = v.toInt();
+              if (idx < 0 || idx >= _history.length) return const SizedBox.shrink();
+              final ts = _history[idx]['recorded_at'] as String? ?? '';
+              final dt = DateTime.tryParse(ts);
+              if (dt == null) return const SizedBox.shrink();
+              return Text(DateFormat('M/d').format(dt.toLocal()),
+                  style: const TextStyle(fontSize: 8));
+            },
+            interval: _history.length > 6 ? (_history.length / 4).ceilToDouble() : 1,
+          ),
+        ),
+      ),
+      minY: minY * 0.98,
+      maxY: maxY * 1.02,
+      lineBarsData: [
+        LineChartBarData(
+          spots: spots,
+          isCurved: true,
+          color: cs.primary,
+          barWidth: 2,
+          dotData: FlDotData(
+            show: true,
+            getDotPainter: (_, __, ___, ____) => FlDotCirclePainter(
+                radius: 3, color: cs.primary, strokeWidth: 0),
+          ),
+          belowBarData: BarAreaData(
+            show: true,
+            color: cs.primary.withValues(alpha: 0.08),
+          ),
+        ),
+      ],
+    ));
   }
 }

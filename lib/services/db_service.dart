@@ -414,12 +414,53 @@ class DBService {
       "ALTER TABLE recurring ADD COLUMN paused_until TEXT",
       "ALTER TABLE recurring ADD COLUMN skip_count INTEGER DEFAULT 0",
       "ALTER TABLE recurring ADD COLUMN every_n_days_interval INTEGER DEFAULT 1",
+      // B-1 — budget period flexibility
+      "ALTER TABLE budgets ADD COLUMN period TEXT DEFAULT 'monthly'",
     ];
     for (final sql in cols) {
       try {
         await db.execute(sql);
       } catch (_) {} // ignore if already exists
     }
+    // E-3 — expense edit history table
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS expense_edit_history(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          expense_id INTEGER NOT NULL,
+          field_name TEXT NOT NULL,
+          old_value TEXT,
+          new_value TEXT,
+          changed_by TEXT DEFAULT 'user',
+          timestamp TEXT NOT NULL
+        )
+      ''');
+    } catch (_) {}
+    // E-2 — expense splits table
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS expense_splits(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          expense_id INTEGER NOT NULL,
+          category TEXT NOT NULL,
+          amount REAL NOT NULL,
+          payment_method TEXT,
+          notes TEXT
+        )
+      ''');
+    } catch (_) {}
+    // INV-1 — investment price history table
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS investment_price_history(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          investment_id INTEGER NOT NULL,
+          price REAL NOT NULL,
+          recorded_at TEXT NOT NULL,
+          source TEXT DEFAULT 'manual'
+        )
+      ''');
+    } catch (_) {}
     // Ensure custom_categories table exists
     try {
       await db.execute('''
@@ -1213,6 +1254,39 @@ class DBService {
         UNIQUE(deadline_date, period_label)
       )
     ''');
+    // E-3 — expense field-level edit audit trail
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS expense_edit_history(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        expense_id INTEGER NOT NULL,
+        field_name TEXT NOT NULL,
+        old_value TEXT,
+        new_value TEXT,
+        changed_by TEXT DEFAULT 'user',
+        timestamp TEXT NOT NULL
+      )
+    ''');
+    // E-2 — expense splits
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS expense_splits(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        expense_id INTEGER NOT NULL,
+        category TEXT NOT NULL,
+        amount REAL NOT NULL,
+        payment_method TEXT,
+        notes TEXT
+      )
+    ''');
+    // INV-1 — investment price history
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS investment_price_history(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        investment_id INTEGER NOT NULL,
+        price REAL NOT NULL,
+        recorded_at TEXT NOT NULL,
+        source TEXT DEFAULT 'manual'
+      )
+    ''');
   }
 
   // ── EXPENSES ──────────────────────────────────────────────
@@ -1374,6 +1448,38 @@ class DBService {
 
   static Future<void> updateExpense(Expense expense) async {
     final db = await getDB();
+    // E-3: compare each tracked field to current value and log changes
+    final trackedFields = [
+      'item_name',
+      'amount',
+      'category',
+      'date',
+      'payment_method',
+      'notes'
+    ];
+    try {
+      final existing = await db.query('expenses',
+          where: 'id = ?', whereArgs: [expense.id], limit: 1);
+      if (existing.isNotEmpty) {
+        final old = existing.first;
+        final newMap = expense.toMap();
+        final now = DateTime.now().toIso8601String();
+        for (final field in trackedFields) {
+          final oldVal = old[field]?.toString();
+          final newVal = newMap[field]?.toString();
+          if (oldVal != newVal) {
+            await db.insert('expense_edit_history', {
+              'expense_id': expense.id,
+              'field_name': field,
+              'old_value': oldVal,
+              'new_value': newVal,
+              'changed_by': 'user',
+              'timestamp': now,
+            });
+          }
+        }
+      }
+    } catch (_) {}
     final data = expense.toMap()
       ..['updated_at'] = DateTime.now().toIso8601String();
     await db.update('expenses', data, where: 'id = ?', whereArgs: [expense.id]);
@@ -1707,7 +1813,8 @@ class DBService {
   static Future<void> setBudget(String category, double amount,
       {bool isPercentage = false,
       double percentageValue = 0,
-      String source = 'manual'}) async {
+      String source = 'manual',
+      String period = 'monthly'}) async {
     // Allow any non-empty category (custom categories supported)
     final validCategory = category.trim().isEmpty ? 'Others' : category.trim();
     final db = await getDB();
@@ -1725,6 +1832,7 @@ class DBService {
           'amount': amount,
           'is_percentage': isPercentage ? 1 : 0,
           'percentage_value': percentageValue,
+          'period': period,
         },
         conflictAlgorithm: ConflictAlgorithm.replace);
 
@@ -4275,12 +4383,90 @@ class DBService {
   static Future<void> updateInvestment(
       int id, Map<String, dynamic> data) async {
     final db = await getDB();
-    await db.update('investments', data, where: 'id = ?', whereArgs: [id]);
+    // INV-1: If current_price is being updated, record the new price in history
+    if (data.containsKey('current_price')) {
+      final newPrice = (data['current_price'] as num?)?.toDouble();
+      if (newPrice != null && newPrice > 0) {
+        final source = data['_price_source'] as String? ?? 'manual';
+        await db.insert('investment_price_history', {
+          'investment_id': id,
+          'price': newPrice,
+          'recorded_at': DateTime.now().toIso8601String(),
+          'source': source,
+        });
+      }
+    }
+    // Remove internal metadata before saving to investments table
+    final toSave = Map<String, dynamic>.from(data)..remove('_price_source');
+    await db.update('investments', toSave, where: 'id = ?', whereArgs: [id]);
   }
 
   static Future<void> deleteInvestment(int id) async {
     final db = await getDB();
     await db.delete('investments', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ── E-3: EXPENSE EDIT HISTORY ─────────────────────────────────────────────
+
+  static Future<List<Map<String, dynamic>>> getExpenseEditHistory(
+      int expenseId) async {
+    final db = await getDB();
+    return db.query(
+      'expense_edit_history',
+      where: 'expense_id = ?',
+      whereArgs: [expenseId],
+      orderBy: 'timestamp DESC',
+    );
+  }
+
+  // ── E-2: EXPENSE SPLITS ───────────────────────────────────────────────────
+
+  static Future<void> insertExpenseSplits(
+      int expenseId, List<Map<String, dynamic>> splits) async {
+    final db = await getDB();
+    // Remove old splits for this expense first
+    await db.delete('expense_splits',
+        where: 'expense_id = ?', whereArgs: [expenseId]);
+    for (final s in splits) {
+      await db.insert('expense_splits', {
+        'expense_id': expenseId,
+        'category': s['category'],
+        'amount': s['amount'],
+        'payment_method': s['payment_method'],
+        'notes': s['notes'],
+      });
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> getExpenseSplits(
+      int expenseId) async {
+    final db = await getDB();
+    return db.query('expense_splits',
+        where: 'expense_id = ?', whereArgs: [expenseId]);
+  }
+
+  // ── INV-1: INVESTMENT PRICE HISTORY ──────────────────────────────────────
+
+  static Future<void> recordInvestmentPrice(int investmentId, double price,
+      {String source = 'manual'}) async {
+    final db = await getDB();
+    await db.insert('investment_price_history', {
+      'investment_id': investmentId,
+      'price': price,
+      'recorded_at': DateTime.now().toIso8601String(),
+      'source': source,
+    });
+  }
+
+  static Future<List<Map<String, dynamic>>> getInvestmentPriceHistory(
+      int investmentId) async {
+    final db = await getDB();
+    return db.query(
+      'investment_price_history',
+      where: 'investment_id = ?',
+      whereArgs: [investmentId],
+      orderBy: 'recorded_at ASC',
+    );
   }
 
   // -- WALLET AUDIT RECOVERY --

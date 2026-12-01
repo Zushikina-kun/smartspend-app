@@ -1811,8 +1811,21 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           : null,
     );
 
+    // E-2: Wrap with split badge + expand-on-tap if expense has splits
+    final wrappedTile = e.id != null
+        ? FutureBuilder<List<Map<String, dynamic>>>(
+            future: DBService.getExpenseSplits(e.id!),
+            builder: (ctx, snap) {
+              final splits = snap.data ?? [];
+              if (splits.isEmpty) return tile;
+              return _SplitExpansionTile(
+                  expense: e, splits: splits, baseTile: tile);
+            },
+          )
+        : tile;
+
     // Swipe left to delete (only when not in multi-select mode)
-    if (_isSelecting) return tile;
+    if (_isSelecting) return wrappedTile;
     return Dismissible(
       key: Key('txn_${e.id}'),
       direction: DismissDirection.endToStart,
@@ -1866,7 +1879,132 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           ));
         }
       },
-      child: tile,
+      child: wrappedTile,
+    );
+  }
+}
+
+// E-2: Widget that wraps an expense tile with a "Split" badge and expands on tap
+// to show the breakdown of splits.
+class _SplitExpansionTile extends StatefulWidget {
+  final Expense expense;
+  final List<Map<String, dynamic>> splits;
+  final Widget baseTile;
+  const _SplitExpansionTile({
+    required this.expense,
+    required this.splits,
+    required this.baseTile,
+  });
+
+  @override
+  State<_SplitExpansionTile> createState() => _SplitExpansionTileState();
+}
+
+class _SplitExpansionTileState extends State<_SplitExpansionTile> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Stack(
+          children: [
+            widget.baseTile,
+            Positioned(
+              top: 6,
+              right: 56,
+              child: GestureDetector(
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.purple.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                    border:
+                        Border.all(color: Colors.purple.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.call_split,
+                          size: 11, color: Colors.purple),
+                      const SizedBox(width: 3),
+                      const Text('Split',
+                          style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.purple,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(width: 3),
+                      Icon(_expanded ? Icons.expand_less : Icons.expand_more,
+                          size: 12, color: Colors.purple),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (_expanded)
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(10),
+                bottomRight: Radius.circular(10),
+              ),
+              border: Border.all(color: Colors.purple.withValues(alpha: 0.2)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.call_split,
+                        size: 12, color: Colors.purple),
+                    const SizedBox(width: 4),
+                    Text('Split breakdown',
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.purple[700])),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ...widget.splits.map((s) {
+                  final cat = s['category'] as String? ?? '—';
+                  final amt = (s['amount'] as num?)?.toDouble() ?? 0;
+                  final pm = s['payment_method'] as String? ?? '';
+                  final notes = s['notes'] as String? ?? '';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            cat +
+                                (pm.isNotEmpty ? ' · $pm' : '') +
+                                (notes.isNotEmpty ? ' · $notes' : ''),
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ),
+                        Text(
+                          CurrencyService.format(amt),
+                          style: const TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

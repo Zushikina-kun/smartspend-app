@@ -19,3 +19,54 @@ DateTime budgetPeriodStart(DateTime now, String incomeFreq) {
   }
   return DateTime(now.year, now.month, 1);
 }
+
+/// Returns the [start, end] date strings (yyyy-MM-dd) for a budget's current
+/// period window, based on the budget-level `period` field.
+///
+/// - 'monthly'  : calendar month (1st–last day)
+/// - 'weekly'   : last Monday through today
+/// - 'biweekly' : last payday (1st or 15th) through today
+/// - 'daily'    : today only
+(String, String) budgetWindowForPeriod(DateTime now, String period) {
+  final today = now.toIso8601String().substring(0, 10);
+  switch (period) {
+    case 'weekly':
+      // Go back to the most recent Monday
+      final dayOfWeek = now.weekday; // 1=Mon … 7=Sun
+      final lastMonday = now.subtract(Duration(days: dayOfWeek - 1));
+      final start = lastMonday.toIso8601String().substring(0, 10);
+      return (start, today);
+
+    case 'biweekly':
+      // Reset on 1st or 15th — whichever is most recent
+      final payday = now.day >= 15
+          ? DateTime(now.year, now.month, 15)
+          : DateTime(now.year, now.month, 1);
+      final start = payday.toIso8601String().substring(0, 10);
+      return (start, today);
+
+    case 'daily':
+      return (today, today);
+
+    case 'monthly':
+    default:
+      final start =
+          DateTime(now.year, now.month, 1).toIso8601String().substring(0, 10);
+      return (start, today);
+  }
+}
+
+/// Human-readable label for a budget period value.
+String periodLabel(String period) {
+  switch (period) {
+    case 'weekly':
+      return 'Weekly';
+    case 'biweekly':
+      return 'Biweekly';
+    case 'daily':
+      return 'Daily';
+    case 'monthly':
+    default:
+      return 'Monthly';
+  }
+}

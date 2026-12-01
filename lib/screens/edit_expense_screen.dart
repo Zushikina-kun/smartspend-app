@@ -141,6 +141,22 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
       );
       await DBService.updateExpense(updated);
 
+      // E-3: Show "Edit history" snackbar button after save
+      if (mounted) {
+        final expId = widget.expense.id;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text("Expense updated"),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
+          action: expId != null
+              ? SnackBarAction(
+                  label: "Edit history",
+                  onPressed: () => _showEditHistory(expId),
+                )
+              : null,
+        ));
+      }
+
       // Wallet adjustment: if the expense was linked to a wallet and the
       // amount changed, adjust the wallet balance by the delta.
       try {
@@ -195,10 +211,12 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
               },
             ),
           ));
+          if (mounted) Navigator.pop(context, true);
+          return;
         }
       }
-
-      if (mounted) Navigator.pop(context, true);
+      // Screen stays open to let the user tap the Edit history snackbar action.
+      // User navigates back manually.
     } catch (e) {
       if (mounted)
         ScaffoldMessenger.of(context)
@@ -464,6 +482,129 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  // E-3: Show edit history bottom sheet for this expense
+  Future<void> _showEditHistory(int expenseId) async {
+    final history = await DBService.getExpenseEditHistory(expenseId);
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.5,
+          minChildSize: 0.3,
+          maxChildSize: 0.85,
+          expand: false,
+          builder: (_, scrollCtrl) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                        color: Colors.grey[300],
+                        borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(Icons.history, size: 18),
+                    const SizedBox(width: 8),
+                    const Text('Edit History',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    const Spacer(),
+                    Text(
+                        '${history.length} change${history.length == 1 ? '' : 's'}',
+                        style:
+                            TextStyle(fontSize: 12, color: Colors.grey[600])),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (history.isEmpty)
+                  const Expanded(
+                    child: Center(
+                      child: Text('No edits recorded yet.',
+                          style: TextStyle(color: Colors.grey)),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: ListView.separated(
+                      controller: scrollCtrl,
+                      itemCount: history.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final row = history[i];
+                        final field = row['field_name'] as String? ?? '';
+                        final oldVal = row['old_value'] as String? ?? '—';
+                        final newVal = row['new_value'] as String? ?? '—';
+                        final ts = row['timestamp'] as String? ?? '';
+                        final dt = DateTime.tryParse(ts);
+                        final formatted = dt != null
+                            ? DateFormat('MMM d, yyyy · h:mm a')
+                                .format(dt.toLocal())
+                            : ts;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(field,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13)),
+                                  const Spacer(),
+                                  Text(formatted,
+                                      style: const TextStyle(
+                                          fontSize: 11, color: Colors.grey)),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(oldVal,
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.red,
+                                            decoration:
+                                                TextDecoration.lineThrough)),
+                                  ),
+                                  const Icon(Icons.arrow_forward,
+                                      size: 14, color: Colors.grey),
+                                  Expanded(
+                                    child: Text(newVal,
+                                        textAlign: TextAlign.end,
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.green,
+                                            fontWeight: FontWeight.w500)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
