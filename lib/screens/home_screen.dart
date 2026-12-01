@@ -7414,6 +7414,15 @@ class _DashboardState extends State<Dashboard> {
                                 ),
                               ],
                             ),
+                            Text(
+                              "Financial outcomes score — see Management Score in Analytics.",
+                              style: TextStyle(
+                                  fontSize: 10,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSecondaryContainer
+                                      .withValues(alpha: 0.5)),
+                            ),
                             const SizedBox(height: 4),
                             // Show "–/100 (new month)" when no expenses yet this month
                             Builder(builder: (context) {

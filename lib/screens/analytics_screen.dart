@@ -2840,6 +2840,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                     size: 14,
                                   ),
                                 ]),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  'Tracks how you use SmartSpend — separate from your Financial Health Score on Home.',
+                                  style: TextStyle(
+                                      fontSize: 11, color: Colors.grey),
+                                ),
                                 const SizedBox(height: 10),
                                 Container(
                                   padding: const EdgeInsets.all(14),
