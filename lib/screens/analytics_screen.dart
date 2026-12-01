@@ -112,6 +112,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Set<String> _customNeedsCats = {};
   Set<String> _customWantsCats = {};
 
+  // DTI: active installment plan monthly obligations (loaded in _loadData)
+  double _installmentMonthlyTotal = 0;
+
   // A-1: Year-over-year data
   Map<String, double> _yoyThisYear = {};
   Map<String, double> _yoyLastYear = {};
@@ -363,6 +366,23 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     try {
       final budgets = await DBService.getBudgets();
       if (mounted) setState(() => _glanceBudgets = budgets);
+    } catch (_) {}
+
+    // DTI: load active installment plan monthly obligations
+    try {
+      final plans = await DBService.getInstallmentPlans();
+      double installmentTotal = 0;
+      for (final p in plans) {
+        final monthsPaid = (p['months_paid'] as int?) ?? 0;
+        final monthsTotal = (p['months_total'] as int?) ?? 0;
+        final monthly = (p['monthly_payment'] as num?)?.toDouble() ?? 0;
+        if (monthsPaid < monthsTotal) {
+          installmentTotal += monthly;
+        }
+      }
+      if (mounted) {
+        setState(() => _installmentMonthlyTotal = installmentTotal);
+      }
     } catch (_) {}
   }
 
@@ -4600,11 +4620,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     if (_monthlyIncome <= 0) return const SizedBox.shrink();
     // Calculate total monthly debt obligations
     double monthlyDebtPayments = 0;
-    // Estimate from Bills category expenses this month
+    // Bills category expenses this month
     final debtExpenses = _thisMonthExpenses
         .where((e) => e.category == 'Bills')
         .fold<double>(0, (s, e) => s + e.amount);
-    monthlyDebtPayments = debtExpenses;
+    // Active installment plan monthly payments (loaded from installment_plans table)
+    monthlyDebtPayments = debtExpenses + _installmentMonthlyTotal;
 
     final dtiRatio = monthlyDebtPayments / _monthlyIncome;
     final dtiPct = (dtiRatio * 100).clamp(0, 200);
@@ -4703,7 +4724,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-              "Bills this month: ${CurrencyService.format(monthlyDebtPayments)} / Income: ${CurrencyService.format(_monthlyIncome)}",
+              "Bills + installment plans: ${CurrencyService.format(monthlyDebtPayments)} / Income: ${CurrencyService.format(_monthlyIncome)}",
               style: const TextStyle(fontSize: 11, color: Colors.grey)),
         ],
       ),
