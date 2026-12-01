@@ -1,9 +1,9 @@
 # SmartSpend
 
 **AI-Assisted Financial Tracking & Advisory for Filipinos**  
-Version v3.5.8 | Lucid Frame | Academic Year 2026–2027, 1st Semester
+Version v3.5.10 | Lucid Frame | Academic Year 2026–2027, 1st Semester
 
-[![Download](https://img.shields.io/badge/Download-v3.5.8-00C896?style=for-the-badge&logo=android)](https://github.com/Zushikina-kun/smartspend-app/releases/latest)
+[![Download](https://img.shields.io/badge/Download-v3.5.10-00C896?style=for-the-badge&logo=android)](https://github.com/Zushikina-kun/smartspend-app/releases/latest)
 [![Website](https://img.shields.io/badge/Website-smartspend-00C896?style=for-the-badge&logo=googlechrome)](https://zushikina-kun.github.io/smartspend-app/)
 
 ---
@@ -26,14 +26,14 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
 
 ---
 
-## What's New in v3.5.8
+## What's New in v3.5.10
 
-- 🔐 **OTP Security** — Phone OTP verification via Firebase SMS when adding/changing phone number; email verification flow after registration
-- 💰 **Wallet Integrity System** — every expense records wallet deduction; deleting/editing an expense auto-reverses or adjusts the wallet delta; biometric/PIN gate on balance edits; divergence indicator with snapshot restore
-- 📅 **Flexible Installment Schedules** — `payment_schedule_json` supports variable BNPL promo amounts per period (e.g. months 1–3 = ₱2,200, months 4–12 = ₱1,600)
-- 🧾 **Taxpayer Type Selector** — non-VAT / VAT / professional / mixed-income selector in Tax screen with correct BIR deadline sets per type
-- 🗑️ **Expense Soft-Delete** — 30-day recycle bin with Restore and Purge buttons; "Recently Deleted" filter chip; auto-purge after 30 days
-- 🔧 **15 Audit Fixes** — OCR/voice model routing, Cerebras excluded from fast pool, SMS toggle hidden, stable APK asset names, website version badges, README model counts corrected
+- ⚠️ **Backdate warning** — inline note when an expense date affects the current month's budget
+- 📊 **Configurable comparison baseline** — Analytics category breakdown now supports Last Month, 3-Month Average, or Same Month Last Year
+- 🤝 **Paluwagan per-member amounts** — variable contribution amounts per member with per-round payout tracking
+- 🤖 **AI context gate** — send button and voice input are disabled until context fully loads, eliminating stale first responses
+
+*Also shipped in v3.5.9: 13 Next Sprint features (recurring skip/pause, YoY analytics, goal targets, price alerts, debt history, expense splits, budget periods, investment price refresh) + 14 consistency bug fixes.*
 
 **Final Defense Date:** November 20, 2026 at 11:00 AM *(completed)*
 
@@ -62,7 +62,7 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
   <img src="docs/images/screenshots/Figure_3.10_Local_AI_Setup.jpg" width="200" alt="Local AI Setup"/>
 </p>
 
-*Screenshots from v3.5.8 (November 2026). See [docs/images/screenshots/](docs/images/screenshots/) for full resolution.*
+*Screenshots from v3.5.10 (November 2026). See [docs/images/screenshots/](docs/images/screenshots/) for full resolution.*
 
 ---
 
@@ -320,15 +320,16 @@ SmartSpend is a capstone research project at Lorma Colleges (AY 2026–2027, 1st
 
 | Version | Highlights |
 |---------|-----------|
-| **3.5.8** | 🔐 OTP security, wallet integrity system, flexible installment schedules, taxpayer type selector, expense soft-delete, 15 audit fixes |
-| **3.5.2** | 🔄 Corrected OR model IDs, 15-model continuous fallback chain, BIR tax reminders, vision + fast model routing |
-| **3.5.1** | Update cache fix, voice input Completer fix |
-| **3.5.0** | Net worth tracker, government receipt OCR, savings streak, weekly challenges |
-| **3.4.0** | Spending heatmap, investment tracker, GCash/Maya SMS parsing, notification listener |
-| **3.3.9** | 20 AI models (7 new OpenRouter models), OpenRouter integration, model selector |
+| **3.5.10** | ⚠️ Backdate warning, configurable comparison baseline, paluwagan per-member amounts, AI context gate fix |
+| **3.5.9** | 13 Next Sprint features: recurring skip/pause, YoY analytics, goal targets, price alerts, debt history, expense splits, budget periods, investment refresh; 14 consistency bug fixes |
+| **3.5.8** | 🔐 OTP security, wallet integrity, flexible installment schedules, taxpayer type selector, expense soft-delete, 15 audit fixes |
+| **3.5.5–3.5.7** | Tagalog/Cebuano localization (55 screens), Flutter Web PWA, automated test suite, dynamic versioning, AI token limit fixes |
+| **3.5.2–3.5.4** | OpenRouter model ID fixes, BIR tax reminders, DOE/PSA price feeds, Firebase Analytics, CI analyze workflow |
+| **3.5.0–3.5.1** | Net worth tracker, government receipt OCR, savings streak, weekly challenges |
+| **3.4.0** | Spending heatmap, investment tracker, GCash/Maya SMS parsing |
+| **3.3.9** | 19 AI models, OpenRouter integration, model selector |
 | **3.2.0** | Government contributions tracker (SSS/PhilHealth/Pag-IBIG), pension estimator |
-| **3.1.0** | FHS tier change announcements, streak milestones, notification tap reaction |
-| **3.0.9** | Swipe-to-delete, Quick Undo, PesoContextService on 6 screens |
+| **3.1.0** | FHS tier change announcements, streak milestones |
 | **3.0.0** | Paluwagan, Insurance tracker, PH Banks guide, Achievements, Daily Quests |
 
 ---
@@ -336,3 +337,4 @@ SmartSpend is a capstone research project at Lorma Colleges (AY 2026–2027, 1st
 *SmartSpend — Spend Smart, Live Better.*  
 *© 2026 Lucid Frame. Capstone Research Project — Lorma Colleges CCSE.*  
 *Not affiliated with any financial institution.*
+

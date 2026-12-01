@@ -1,6 +1,6 @@
 # SmartSpend App — Complete Handoff Manual
 
-**Version:** 3.5.9+137  
+**Version:** 3.5.10+138  
 **Date:** Current  
 **Authors:** Lucid Frame — Lorma Colleges CCSE, BSIT  
 **Package:** `com.lucidframe.smartspend_app`
@@ -11,7 +11,7 @@
 
 SmartSpend is a Filipino-first personal finance Android app built with Flutter. It combines offline SQLite storage with cloud sync (Firebase Firestore), multi-provider AI (up to 19 models across 6 providers), on-device OCR, voice input, and a rich feature set tailored to Philippine financial life: BIR tax deadlines, government contributions (SSS, PhilHealth, Pag-IBIG, LTO), OFW remittance tracking, paluwagan (ROSCA) groups, GCash/Maya SMS parsing, Philippine bank comparison, and peso-centric budget advice from an in-app mascot named Peso.
 
-The app is at v3.5.9+137 — a Next Sprint release that ships 13 new features (recurring skip/pause, biweekly/quarterly/every-N-days frequencies, recurring execution history, net-worth monthly snapshots on any new-month open, 12-month net-worth chart, asset value history with sparkline, analytics year-over-year comparison, savings goal monthly targets with auto-remind, price spike notifications, debt payment history per card, expense field-level audit trail, expense splits, and flexible budget periods) plus 14 consistency bug fixes and investment price-history/live-refresh via phisix-api3 and CoinGecko.
+The app is at v3.5.10+138 — the latest release shipping backlog fixes, configurable analytics comparison, paluwagan per-member contributions, and AI context gate fix. frequencies, recurring execution history, net-worth monthly snapshots on any new-month open, 12-month net-worth chart, asset value history with sparkline, analytics year-over-year comparison, savings goal monthly targets with auto-remind, price spike notifications, debt payment history per card, expense field-level audit trail, expense splits, and flexible budget periods) plus 14 consistency bug fixes and investment price-history/live-refresh via phisix-api3 and CoinGecko.
 
 The AI subsystem routes every request through a 15-step ordered fallback chain: OpenRouter free models → Gemini (if key provided) → Groq free models → Cerebras. All keys are stored in Firebase Remote Config; the codebase carries compile-time fallbacks for Groq and Cerebras only. The Financial Health Score (FHS) is a 4-component (25 pts each) local formula covering savings rate, overspend control, budget adherence, and logging consistency. No PII leaves the device via analytics; Firebase Analytics logs only model IDs and boolean success flags.
 
@@ -713,6 +713,20 @@ These items were NOT shipped in v3.5.9. All 13 Next Sprint features and backlog 
 - **On-device LLM:** Local AI mode (Ollama/LM Studio) works over LAN but a fully on-device model (e.g., Gemma 3B via MediaPipe LLM Inference) is not yet bundled.
 - **Full OCR on web:** Google ML Kit is Android-only; the Flutter Web build falls back to plain-text paste for receipts.
 - **Ilocano localization:** Only English, Tagalog, and Cebuano are currently supported.
+
+---
+
+## Recent Changes (v3.5.9 → v3.5.10)
+
+**Version:** 3.5.9+137 → 3.5.10+138
+
+### New Features (v3.5.10)
+- **B-4 — Backdate warning**: `add_expense_screen.dart` shows an inline dismissible note when the expense date is >7 days ago but still in the current month and a budget exists for that category.
+- **A-2 — Configurable comparison baseline**: Analytics category breakdown now has a popup menu (Last Month / 3-Month Average / Same Month Last Year). 3-month average correctly divides by actual months with data.
+- **PAL-1 — Paluwagan per-member amounts**: `paluwagan_screen.dart` + `members_json TEXT` column on `paluwagan_groups`. Variable contributions toggle reveals per-member rows; switching back to uniform explicitly nulls the JSON.
+
+### Bug Fixes (v3.5.10)
+- **Bug 4 — AI stale context gate**: Send button, keyboard submit, and voice mic disabled while `!_contextLoaded`. Hint text shows "Loading context…". Eliminates stale first-message responses.
 
 ---
 

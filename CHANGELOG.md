@@ -2,6 +2,16 @@
 
 All notable changes to SmartSpend are documented here.
 
+## [3.5.10] - 2026-11-29
+
+### Added
+- **Backdate warning (B-4)**: inline dismissible note in AddExpenseScreen when the expense date is >7 days ago but still in the current month and a budget exists for the selected category. Triggers on date, category, and keyword auto-suggest changes.
+- **Configurable comparison baseline (A-2)**: Analytics category breakdown now has a popup menu to choose between "vs Last Month" (default), "vs 3-Month Average", or "vs Same Month Last Year". 3-month average divides by actual months with data.
+- **Paluwagan per-member variable contributions (PAL-1)**: add/edit dialog gets a "Variable contributions" toggle revealing per-member rows (name + ₱ amount + payout round); card shows per-member breakdown when set; switching back to uniform correctly clears the JSON.
+
+### Fixed
+- **AI stale context gate (Bug 4)**: send button, keyboard submit, and voice mic are disabled while context is loading. Hint text shows "Loading context…" until ready. Eliminates stale "spent ₱70" responses on first message.
+
 ## [3.5.9] - 2026-11-24
 
 ### Added (Next Sprint — 13 features)
