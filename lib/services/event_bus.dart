@@ -22,6 +22,7 @@ enum AppEvent {
   budgetChanged, // budget set or deleted
   incomeChanged, // income added or deleted
   goalChanged, // goal added, updated, or deleted
+  aiTabOpened, // user navigated to the AI tab
 }
 
 /// Convenience shorthand

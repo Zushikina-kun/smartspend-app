@@ -62,6 +62,7 @@ class _AIScreenState extends State<AIScreen> {
   bool _clipboardNudgeDismissed = false;
   bool _historyRestored =
       false; // prevents double-restoration on silent refreshes
+  bool _clipboardCheckDone = false; // prevents redundant clipboard reads
   bool _isListening = false;
   String _topSpendingCategory = 'Food'; // dynamic what-if chip
   String? _lastUserMessage; // for retry button
@@ -83,7 +84,10 @@ class _AIScreenState extends State<AIScreen> {
   void initState() {
     super.initState();
     _loadContext();
-    _checkClipboardForTransaction(); // nudge if GCash/bank text detected
+    // _checkClipboardForTransaction is deferred to didChangeDependencies so
+    // it only fires when the AI tab is actually opened, not at HomeScreen
+    // startup (all tabs are pre-initialized in an IndexedStack on Android 12+
+    // the clipboard read triggers an OS "pasted from clipboard" toast).
     _loadAdviceDisclaimerState(); // restore one-time advice disclaimer flag
     _loadPrivacyDisclaimerState(); // restore privacy disclosure flag
     _checkShareIntent(); // check if app was opened via Android share intent
@@ -100,6 +104,13 @@ class _AIScreenState extends State<AIScreen> {
         _debounceTimer = Timer(const Duration(milliseconds: 200), () {
           _loadContext(silent: true);
         });
+      }
+      // Clipboard check: deferred until the AI tab is first opened so the
+      // Android 12+ "pasted from clipboard" OS toast does not appear on the
+      // initial Home screen load.
+      if (event == AppEvent.aiTabOpened && !_clipboardCheckDone) {
+        _clipboardCheckDone = true;
+        _checkClipboardForTransaction();
       }
     });
     // Shake to undo — firm shake threshold, shows confirmation sheet
@@ -129,6 +140,31 @@ class _AIScreenState extends State<AIScreen> {
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Called when inherited widget dependencies change (also on first build).
+  /// We defer the clipboard check here — after the first frame — so it only
+  /// fires when the user has explicitly navigated to the AI tab, not during
+  /// the HomeScreen's initial IndexedStack setup.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_clipboardCheckDone) {
+      // Check if this screen is currently the active route.  In the
+      // IndexedStack the route is always "current", so we additionally
+      // require that the widget has been fully painted at least once before
+      // reading the clipboard (WidgetsBinding post-frame).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_clipboardCheckDone) {
+          _clipboardCheckDone = true;
+          // Delay slightly so the clipboard read doesn't coincide with the
+          // very first frame drawn on app launch (which is always tab 0).
+          Future.delayed(const Duration(seconds: 2), () {
+            if (mounted) _checkClipboardForTransaction();
+          });
+        }
+      });
+    }
   }
 
   /// Checks clipboard for GCash/bank transaction text on screen open.

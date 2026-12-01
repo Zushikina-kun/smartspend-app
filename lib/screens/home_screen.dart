@@ -89,6 +89,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
+  int _prevIndex = 0; // tracks previous tab to detect AI tab activation
   late final List<Widget> _screens;
   bool _showTour = false;
   bool _isOffline = false;
@@ -1162,6 +1163,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Fire aiTabOpened event the first time the user navigates to the AI tab
+    // so AIScreen can defer its clipboard check until then.
+    if (_index == 2 && _prevIndex != 2) {
+      _prevIndex = 2;
+      WidgetsBinding.instance.addPostFrameCallback(
+          (_) => AppEventBus.instance.fire(AppEvent.aiTabOpened));
+    } else if (_index != 2) {
+      _prevIndex = _index;
+    }
     return Stack(
       children: [
         Scaffold(
