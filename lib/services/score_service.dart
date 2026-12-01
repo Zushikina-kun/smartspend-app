@@ -1221,7 +1221,7 @@ extension FinancialManagement on ScoreService {
       } else if (activeGoals >= 1) {
         comp3 = 15;
         comp3Reason =
-            '$activeGoals goal${activeGoals == 1 ? '' : 's'} — start contributing to increase score';
+            '$activeGoals goal${activeGoals == 1 ? '' : 's'} — add ₱1+ to a goal to unlock full 25pts';
       } else {
         comp3 = 5;
         comp3Reason = 'Set target amounts for your goals';
