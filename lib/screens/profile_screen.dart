@@ -1910,7 +1910,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           color: cs.onPrimaryContainer
                                               .withValues(alpha: 0.7),
                                           fontSize: 12)),
-                                  Text(CurrencyService.format(_monthlyIncome),
+                                  Text(
+                                      _incomeFrequency == 'daily' &&
+                                              _monthlyIncome > 0
+                                          ? CurrencyService.format(
+                                              _monthlyIncome / 22)
+                                          : CurrencyService.format(
+                                              _monthlyIncome),
                                       style: TextStyle(
                                           fontSize: 20,
                                           fontWeight: FontWeight.bold,
@@ -1943,7 +1949,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       () {
                                         switch (_incomeFrequency) {
                                           case 'daily':
-                                            return '≈ ${CurrencyService.format(_monthlyIncome / 22)}/day · ${CurrencyService.format(_monthlyIncome)}/mo equiv.';
+                                            // Primary already shows daily; show monthly equiv here
+                                            return '≈ ${CurrencyService.format(_monthlyIncome)}/month equivalent';
                                           case 'weekly':
                                             return '≈ ${CurrencyService.format(_monthlyIncome / 4.33)}/week · ${CurrencyService.format(_monthlyIncome)}/mo equiv.';
                                           case 'bimonthly':
