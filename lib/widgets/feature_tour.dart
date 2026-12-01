@@ -72,7 +72,7 @@ class _FeatureTourState extends State<FeatureTour>
       title: "Wallets, Budgets & Goals",
       body:
           "💵 Wallets — track Cash on Hand, GCash, Maya, banks. Auto-deducts when you log expenses.\n\n"
-          "💰 Budgets — set monthly limits per category (14 categories: Food, Gaming, Travel, Pets & more).\n\n"
+          "💰 Budgets — set monthly limits per category (17 built-in: Food, Health, Bills, SSS, Pag-IBIG & more).\n\n"
           "🎯 Savings Goals — track targets with progress bars.\n\n"
           "⚙️ App Settings — toggle wallet auto-deduct, mood, impulse pause, balance mode.\n\n"
           "Find everything in the Tools screen (grid icon) or Profile.",

@@ -1183,7 +1183,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                                   // ₱X more needed
                                   if (!done)
                                     Text(
-                                      '₱${(target - current).toStringAsFixed(2)} more needed',
+                                      '${CurrencyService.format(target - current)} more needed',
                                       style: TextStyle(
                                           fontSize: 12,
                                           color: cs.onSurface

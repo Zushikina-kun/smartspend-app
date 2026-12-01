@@ -661,7 +661,7 @@ class _BankImportScreenState extends State<BankImportScreen> {
         return "Option A (Most reliable — PDF text):\n"
             "GCash app → Profile → Transaction History → Request via email → open the PDF → select all text → copy → paste here.\n\n"
             "Option B (Screenshot OCR):\n"
-            "Screenshot your GCash transaction list → tap Camera button above → OCR it.";
+            "Screenshot your GCash transaction list → tap the Scan button above → OCR it.";
       case 'Maya':
         return "Maya app → Activity → tap the filter icon → select date range → screenshot or copy the list.";
       case 'GrabPay':
