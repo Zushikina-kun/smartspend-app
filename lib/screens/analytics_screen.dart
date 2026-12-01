@@ -3817,10 +3817,28 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     // In Lightweight Mode, income is disabled so this would
                     // use stale income data and give meaningless percentages.
                     if (_incomeWalletMode) _build503020Card(context),
-                    if (_incomeWalletMode) const SizedBox(height: 16),
+                    if (_incomeWalletMode) ...[
+                      const SizedBox(height: 4),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          'Categories classified by type. Use Want/Need tags per expense for precise tracking.',
+                          style: TextStyle(fontSize: 10, color: Colors.grey),
+                        ),
+                      ),
+                    ],
+                    if (_incomeWalletMode) const SizedBox(height: 12),
 
                     // Want vs Need breakdown (#9)
                     _buildWantNeedCard(context),
+                    const SizedBox(height: 4),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        'Based on your Want/Need tags per expense.',
+                        style: TextStyle(fontSize: 10, color: Colors.grey),
+                      ),
+                    ),
                     const SizedBox(height: 16),
 
                     // ── BY TAG SECTION ─────────────────────────────────────
@@ -4565,6 +4583,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           _ruleRow("Savings (20%)", savings, _monthlyIncome * 0.2, savingsPct,
               Colors.green, cs,
               isSavings: true),
+          const SizedBox(height: 2),
+          const Text(
+            'Savings = unspent income this month (not savings account balance)',
+            style: TextStyle(fontSize: 10, color: Colors.grey),
+          ),
           const SizedBox(height: 12),
           // Verdict line
           Builder(builder: (ctx) {
