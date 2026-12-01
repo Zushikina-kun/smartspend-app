@@ -1594,12 +1594,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   }
                                 }
                               }
-                              // average each category over 3 months
+                              // average each category over the months that
+                              // actually have data (may be <3 if data is sparse)
                               final allCatsFor3Mo = m3.keys.toSet();
                               baselineCats = {
                                 for (final c in allCatsFor3Mo)
                                   c: m3[c]!.values.fold(0.0, (s, v) => s + v) /
-                                      3
+                                      m3[c]!.length
                               };
                               break;
                             case 2: // same month last year

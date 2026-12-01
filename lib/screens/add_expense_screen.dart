@@ -208,6 +208,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     final suggested = AIChatService.suggestCategory(text);
     if (suggested != 'Others' && suggested != _selectedCategory) {
       setState(() => _selectedCategory = suggested);
+      _checkBackdateWarning();
     }
   }
 

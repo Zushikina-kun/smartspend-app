@@ -292,7 +292,8 @@ class _PalawaganScreenState extends State<PalawaganScreen> {
                         'members': membersText,
                         'current_round': currentRound,
                         'created_at': DateTime.now().toIso8601String(),
-                        if (membersJson != null) 'members_json': membersJson,
+                        // PAL-1: clear members_json when saving in uniform mode
+                        'members_json': membersJson,
                       };
                       if (existing != null) {
                         await DBService.updatePalawagan(
