@@ -1,8 +1,10 @@
 ﻿import 'package:flutter/material.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../services/db_service.dart';
+import '../services/notification_service.dart';
 import '../services/peso_context_service.dart';
 import '../services/peso_sound_service.dart';
 import '../services/peso_voice_service.dart';
@@ -24,6 +26,8 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
   List<Map<String, dynamic>> _goals = [];
   bool _loading = true;
   StreamSubscription<AppEvent>? _eventSub;
+  // G-2: monthly contributions per goal (goal_id -> total this month)
+  Map<int, double> _monthlyContributions = {};
 
   @override
   void initState() {
@@ -44,10 +48,55 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
 
   Future<void> _load() async {
     final goals = await DBService.getGoals();
+
+    // G-2: compute this-month contributions per goal
+    final now = DateTime.now();
+    final monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final Map<int, double> monthlyContribs = {};
+    for (final g in goals) {
+      final id = g['id'] as int;
+      try {
+        final history = await DBService.getGoalContributionHistory(id);
+        double total = 0;
+        for (final h in history) {
+          final dateStr = h['date'] as String? ?? '';
+          if (dateStr.startsWith(monthKey)) {
+            total += (h['amount'] as num?)?.toDouble() ?? 0;
+          }
+        }
+        monthlyContribs[id] = total;
+      } catch (_) {}
+    }
+
     setState(() {
       _goals = goals;
+      _monthlyContributions = monthlyContribs;
       _loading = false;
     });
+
+    // G-2: schedule auto-remind notifications for goals with auto_remind=1
+    if (!kIsWeb) {
+      for (final g in goals) {
+        final autoRemind = (g['auto_remind'] as int? ?? 0) == 1;
+        if (autoRemind) {
+          _scheduleMonthlyGoalReminder(g);
+        }
+      }
+    }
+  }
+
+  // G-2: Schedule a monthly notification at start of month for goal contributions
+  Future<void> _scheduleMonthlyGoalReminder(Map<String, dynamic> goal) async {
+    if (kIsWeb) return;
+    try {
+      final target = (goal['monthly_target'] as num?)?.toDouble() ?? 0;
+      if (target <= 0) return;
+      await NotificationService.showGoalMonthlyReminder(
+        goalId: goal['id'] as int,
+        goalName: goal['name'] as String,
+        monthlyTarget: target,
+      );
+    } catch (_) {}
   }
 
   void _showEmergencyFundDialog() async {
@@ -351,6 +400,16 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
         text: existing != null
             ? (existing['current_amount'] as double).toStringAsFixed(0)
             : '0');
+    // G-2: monthly target and auto-remind
+    final monthlyTargetCtrl = TextEditingController(
+        text: existing != null
+            ? ((existing['monthly_target'] as num?)?.toDouble() ?? 0) > 0
+                ? ((existing['monthly_target'] as num).toDouble())
+                    .toStringAsFixed(0)
+                : ''
+            : '');
+    bool autoRemind =
+        existing != null ? (existing['auto_remind'] as int? ?? 0) == 1 : false;
     String? startDate = existing?['start_date'] ??
         DateTime.now().toIso8601String().substring(0, 10);
     String? deadline = existing?['deadline'];
@@ -448,6 +507,35 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                   ),
                 ),
               ],
+              // G-2: Monthly target and auto-remind
+              const SizedBox(height: 12),
+              TextField(
+                controller: monthlyTargetCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: "Monthly target (optional)",
+                  hintText: "e.g. 1000",
+                  prefixText: "${CurrencyService.symbol} ",
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  helperText: "Shows behind-schedule alert if under target",
+                  helperStyle: const TextStyle(fontSize: 10),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Checkbox(
+                    value: autoRemind,
+                    onChanged: (v) => setSheet(() => autoRemind = v ?? false),
+                  ),
+                  const Expanded(
+                    child: Text("Monthly reminder notification",
+                        style: TextStyle(fontSize: 13)),
+                  ),
+                ],
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -511,6 +599,10 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                     'current_amount': saved,
                     'start_date': startDate,
                     'deadline': deadline,
+                    // G-2: monthly target and auto-remind
+                    'monthly_target':
+                        double.tryParse(monthlyTargetCtrl.text) ?? 0.0,
+                    'auto_remind': autoRemind ? 1 : 0,
                     'created_at': existing?['created_at'] ??
                         DateTime.now().toIso8601String(),
                   };
@@ -1098,6 +1190,54 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                                               .withValues(alpha: 0.6),
                                           fontWeight: FontWeight.w500),
                                     ),
+                                  // G-2: Behind-schedule banner
+                                  if (!done)
+                                    Builder(builder: (_) {
+                                      final monthlyTarget =
+                                          (g['monthly_target'] as num?)
+                                                  ?.toDouble() ??
+                                              0;
+                                      if (monthlyTarget <= 0)
+                                        return const SizedBox.shrink();
+                                      final thisMonthTotal =
+                                          _monthlyContributions[
+                                                  g['id'] as int] ??
+                                              0;
+                                      if (thisMonthTotal >= monthlyTarget)
+                                        return const SizedBox.shrink();
+                                      final shortfall =
+                                          monthlyTarget - thisMonthTotal;
+                                      return Container(
+                                        margin: const EdgeInsets.only(top: 6),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: Colors.orange
+                                              .withValues(alpha: 0.1),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          border: Border.all(
+                                              color: Colors.orange
+                                                  .withValues(alpha: 0.4)),
+                                        ),
+                                        child: Row(children: [
+                                          const Icon(
+                                              Icons.warning_amber_rounded,
+                                              size: 14,
+                                              color: Colors.orange),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              'Behind schedule – ₱${shortfall.toStringAsFixed(2)} short',
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Colors.orange,
+                                                  fontWeight: FontWeight.w600),
+                                            ),
+                                          ),
+                                        ]),
+                                      );
+                                    }),
                                   const SizedBox(height: 8),
                                   Row(
                                     mainAxisAlignment:
