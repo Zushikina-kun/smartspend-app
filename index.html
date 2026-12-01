@@ -976,8 +976,8 @@
 <canvas id="bgCanvas" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;"></canvas>
 
 <!-- Defense Banner -->
-<div style="background:linear-gradient(135deg,rgba(0,200,150,0.12),rgba(37,99,235,0.08));border-bottom:2px solid var(--primary);padding:12px 20px;text-align:center;font-size:14px;color:var(--text);position:sticky;top:0;z-index:1000;backdrop-filter:blur(10px)">
-  <strong style="color:var(--primary)">🎓 Final Defense November 20!</strong> SmartSpend v3.3.2 Final Defense is scheduled for <strong>November 20, 2026 at 11:00 AM</strong> at Lorma Colleges CCSE. <a href="#research-findings" style="color:var(--primary);text-decoration:underline">View research findings →</a>
+<div style="background:linear-gradient(135deg,rgba(0,200,150,0.18),rgba(37,99,235,0.12));border-bottom:2px solid var(--primary);padding:12px 20px;text-align:center;font-size:14px;color:var(--text);position:sticky;top:0;z-index:1000;backdrop-filter:blur(10px)">
+  <strong style="color:var(--primary)">🎓 SmartSpend v3.5.8 — Final Defense completed November 20, 2026.</strong> <a href="#research-findings" style="color:var(--primary);text-decoration:underline">View research findings →</a>
 </div>
 
 <!-- SVG sprite — Peso mascot -->
@@ -1287,7 +1287,7 @@
       Based on your 6-month trend, your Food spending is 23% above average this month. You still have ₱1,240 safe to spend until payday on Oct 30.
     </div>
   </div>
-  <p style="margin-top:18px;font-size:13px;">9-provider fallback chain: <strong>Gemini 3.5 Flash-Lite</strong> → Flash → GPT-OSS 120B → Qwen3.6 → Qwen3.8 → Compound → Compound Mini → Cerebras — always finds a working model.</p>
+  <p style="margin-top:18px;font-size:13px;">5-provider fallback chain: <strong>Gemini 3.5 Flash-Lite</strong> → Flash → GPT-OSS 120B → Qwen3.6 → Qwen3.8 → Compound → Compound Mini → Cerebras — always finds a working model.</p>
 </section>
 <section class="privacy-ai-section" id="privacy-ai">
   <div class="section-title">🔒 Privacy-First AI</div>
@@ -2003,6 +2003,100 @@
   <p class="section-sub">SmartSpend is actively developed. Here's what changed recently.</p>
 
   <div class="changelog-block">
+    <div class="changelog-ver">v3.5.8 — November 23, 2026 · Security &amp; Integrity</div>
+    <ul class="changelog-items">
+      <li class="cl-new">✨ New: Email &amp; Phone OTP verification — Firebase email link + SMS PIN gate on registration and profile changes</li>
+      <li class="cl-new">✨ New: Wallet integrity system — every expense records wallet deduction; deleting/editing an expense auto-reverses the wallet delta</li>
+      <li class="cl-new">✨ New: Expense soft-delete with 30-day recycle bin — restore or purge deleted expenses; Firestore tombstoned on purge</li>
+      <li class="cl-new">✨ New: Flexible installment payment schedules — variable BNPL promo amounts per period with overpayment carry-forward</li>
+      <li class="cl-new">✨ New: Tax filing history — "Mark as Filed" with amount paid + reference number; taxpayer type selector (non-VAT/VAT/professional)</li>
+      <li class="cl-bug">🐛 Fixed: BIR Q4/Annual ITR deadline year double-increment in January–April (Critical)</li>
+      <li class="cl-bug">🐛 Fixed: Installment plan liabilities invisible to Net Worth calculation (Critical)</li>
+    </ul>
+  </div>
+
+  <div class="changelog-block">
+    <div class="changelog-ver">v3.5.7 — November 23, 2026 · AI Context &amp; Wallet Threshold</div>
+    <ul class="changelog-items">
+      <li class="cl-new">✨ New: Full current-month expense list (up to 100 entries) passed to AI context</li>
+      <li class="cl-new">✨ New: Token limits raised — scales to 3,000 for multi-item responses; "Response was trimmed" errors significantly reduced</li>
+      <li class="cl-new">✨ New: Wallet deduct threshold setting — configurable minimum amount in Settings; skips confirmation dialog for small amounts</li>
+      <li class="cl-bug">🐛 Fixed: Truncated expense names from partial AI responses now rejected by name validation guards</li>
+    </ul>
+  </div>
+
+  <div class="changelog-block">
+    <div class="changelog-ver">v3.5.6 — November 23, 2026 · Full Localization</div>
+    <ul class="changelog-items">
+      <li class="cl-new">✨ New: Cebuano (Bisaya) localization — 190 translation keys; selectable in Settings</li>
+      <li class="cl-new">✨ New: Full localization coverage — all 55 screens now use AppLocalizations (was 3 screens)</li>
+      <li class="cl-new">✨ New: Dynamic app versioning — installed version read at runtime; version label never goes stale after an update</li>
+    </ul>
+  </div>
+
+  <div class="changelog-block">
+    <div class="changelog-ver">v3.5.5 — November 23, 2026 · Tagalog, Web PWA &amp; Tests</div>
+    <ul class="changelog-items">
+      <li class="cl-new">✨ New: Tagalog (Filipino) localization — 90+ ARB keys; language selector in Settings (English / Filipino) with persistent choice</li>
+      <li class="cl-new">✨ New: Flutter Web / PWA — in-browser SQLite via sqflite_common_ffi_web; installable as PWA with SmartSpend branding</li>
+      <li class="cl-new">✨ New: Automated test suite — 82 tests covering AppConfig routing, BIR deadlines, currency formatting, rate limits, price intelligence</li>
+      <li class="cl-bug">🐛 Fixed: PHP currency formatting — now displays ₱1,234.56 instead of ₱1235</li>
+    </ul>
+  </div>
+
+  <div class="changelog-block">
+    <div class="changelog-ver">v3.5.4 — November 22, 2026 · Analytics &amp; CI</div>
+    <ul class="changelog-items">
+      <li class="cl-new">✨ New: Firebase Analytics — model usage, OCR, voice, AI chat, and feature-entry events (no PII)</li>
+      <li class="cl-new">✨ New: OpenRouter rate-limit warning — amber banner in AI chat when fewer than 100 daily requests remain</li>
+      <li class="cl-new">✨ New: flutter analyze CI workflow — runs on every push/PR to master</li>
+      <li class="cl-bug">🐛 Fixed: 15 "Ship Now" audit items — OCR/voice model routing wired, stable APK asset names, website version badges</li>
+    </ul>
+  </div>
+
+  <div class="changelog-block">
+    <div class="changelog-ver">v3.5.1–v3.5.3 — November 22, 2026 · Stability &amp; Fixes</div>
+    <ul class="changelog-items">
+      <li class="cl-bug">🐛 Fixed: Corrected OpenRouter model IDs — removed invalid :free suffixes causing 404 errors</li>
+      <li class="cl-bug">🐛 Fixed: Voice input uses a Completer to await final speech result — fixes empty-voice-result bug</li>
+      <li class="cl-improve">⚡ Improved: Continuous fallback chain walks all 15 models without stopping on first failure</li>
+      <li class="cl-improve">⚡ Improved: Update cache now invalidates on version change — no more stale cache across upgrades</li>
+    </ul>
+  </div>
+
+  <div class="changelog-block">
+    <div class="changelog-ver">v3.5.0 — November 22, 2026 · Major Feature Release</div>
+    <ul class="changelog-items">
+      <li class="cl-new">✨ New: Investment portfolio tracker with real-time PnL</li>
+      <li class="cl-new">✨ New: BIR quarterly tax reminders + Tax screen (income tax estimator, percentage tax calculator)</li>
+      <li class="cl-new">✨ New: Multi-currency support — 57 currencies</li>
+      <li class="cl-new">✨ New: Price Intelligence Phase 2 — price history charts, trend alerts, best-deal finder</li>
+      <li class="cl-new">✨ New: Net worth tracker, savings streak, weekly challenges, smart recurring expense detector</li>
+    </ul>
+  </div>
+
+  <div class="changelog-block">
+    <div class="changelog-ver">v3.4.0 — November 21, 2026 · Tools Expansion</div>
+    <ul class="changelog-items">
+      <li class="cl-new">✨ New: Cash Flow Forecasting and Price Intelligence Phase 1</li>
+      <li class="cl-new">✨ New: eGov contributions screens — SSS, PhilHealth, Pag-IBIG with bill payment reminders</li>
+      <li class="cl-new">✨ New: OFW remittance &amp; Balikbayan box trackers, Debt payoff calculator, spending heatmap</li>
+      <li class="cl-new">✨ New: CSV export, Backup/restore JSON, Transaction filters, Auto-categorization</li>
+    </ul>
+  </div>
+
+  <div class="changelog-block">
+    <div class="changelog-ver">v3.3.3–v3.3.9 — November 18–21, 2026 · AI Reliability &amp; Defense Fixes</div>
+    <ul class="changelog-items">
+      <li class="cl-new">✨ New: 7 additional OpenRouter free models added; Safe-to-Spend dashboard card (v3.3.9)</li>
+      <li class="cl-improve">⚡ Improved: AI reliability overhaul — Gemini tried first; OpenRouter moved to last in fallback order (v3.3.7)</li>
+      <li class="cl-improve">⚡ Improved: OpenRouter blocked from background tasks to conserve free quota; 25 new reviewer Q&amp;A entries (v3.3.8)</li>
+      <li class="cl-bug">🐛 Fixed: Critical null-content crash when AI returns null body; defense time corrected in HTML (v3.3.5)</li>
+      <li class="cl-bug">🐛 Fixed: Final Defense Audit — reviewer HTML title, version references, README dates, duplicate code (v3.3.3/v3.3.4)</li>
+    </ul>
+  </div>
+
+  <div class="changelog-block">
     <div class="changelog-ver">v3.3.2 — November 17, 2026 · In-App Auto-Update</div>
     <ul class="changelog-items">
       <li class="cl-new">✨ New: In-app update checker — detects new releases automatically on startup</li>
@@ -2153,7 +2247,7 @@
     <ul class="changelog-items">
       <li class="cl-new">✨ New: Financial Health Certificate (shareable card)</li>
       <li class="cl-new">✨ New: Market Insights — live PHP exchange rates (USD, EUR, GBP, JPY, SGD)</li>
-      <li class="cl-new">✨ New: AI Model Selector — switch between 9 providers in Settings</li>
+      <li class="cl-new">✨ New: AI Model Selector — switch between 5 providers in Settings</li>
       <li class="cl-new">✨ New: Long-Range Forecast (3/6/12 month projection) in Analytics</li>
       <li class="cl-new">✨ New: Net Worth tracker (Wallets + Savings − Debts) with history chart</li>
       <li class="cl-fix">🔧 Improved: Batch screenshot import now supports 40+ platforms</li>
@@ -2203,7 +2297,7 @@
           <li>SQLite local database (v14, 26 tables)</li>
           <li>Firebase Auth, Firestore, Remote Config, Crashlytics</li>
           <li>Gemini 3.5 Flash-Lite as primary AI</li>
-          <li>9-provider AI fallback chain</li>
+          <li>5-provider AI fallback chain</li>
           <li>Local LLM: Ollama / LM Studio / Jan support</li>
           <li>Fully offline core features</li>
           <li><a href="https://github.com/Zushikina-kun/smartspend-app" target="_blank" rel="noopener noreferrer">Open source — MIT Non-Commercial</a></li>
