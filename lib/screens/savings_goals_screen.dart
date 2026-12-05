@@ -96,10 +96,13 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
     try {
       final target = (goal['monthly_target'] as num?)?.toDouble() ?? 0;
       if (target <= 0) return;
-      await NotificationService.showGoalMonthlyReminder(
+      final contributed = _monthlyContributions[goal['id']] ?? 0.0;
+      final shortfall = target - contributed;
+      if (shortfall <= 0) return;
+      await NotificationService.scheduleGoalReminder(
         goalId: goal['id'] as int,
         goalName: goal['name'] as String,
-        monthlyTarget: target,
+        shortfall: shortfall,
       );
     } catch (_) {}
   }

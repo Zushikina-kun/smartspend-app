@@ -1097,7 +1097,7 @@ class NotificationService {
     await _plugin.cancel(billId * 10 + 2);
   }
 
-  /// G-2: Show a monthly reminder to contribute to a savings goal.
+  /// G-2: Show a monthly reminder to contribute to a savings goal (immediate).
   static Future<void> showGoalMonthlyReminder({
     required int goalId,
     required String goalName,
@@ -1120,6 +1120,52 @@ class NotificationService {
         ),
       ),
     );
+  }
+
+  /// G-3: Schedule a goal contribution reminder for the 5th of the current month
+  /// at 09:00 AM. If the 5th has already passed, fires immediately instead.
+  /// [shortfall] is the amount still needed to meet the monthly target.
+  static Future<void> scheduleGoalReminder({
+    required int goalId,
+    required String goalName,
+    required double shortfall,
+  }) async {
+    await init();
+    if (kIsWeb) return;
+    final fmt = NumberFormat('#,##0.00');
+    final notifId = ('goal_sched_$goalId').hashCode;
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'goal_reminders',
+        'Goal Reminders',
+        channelDescription: 'Monthly savings goal contribution reminders',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+      ),
+    );
+    final title = '💰 Goal reminder: $goalName';
+    final body = 'Still ₱${fmt.format(shortfall)} to go this month';
+
+    final location = tz.local;
+    final now = tz.TZDateTime.now(location);
+    final fifth = tz.TZDateTime(location, now.year, now.month, 5, 9, 0);
+
+    if (fifth.isAfter(now)) {
+      await _plugin.zonedSchedule(
+        notifId,
+        title,
+        body,
+        fifth,
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        payload: 'goal_id:$goalId',
+      );
+    } else {
+      // Already past the 5th — fire immediately so the user sees the reminder.
+      await _plugin.show(notifId, title, body, details);
+    }
   }
 
   /// P-2: Show a price spike notification when a product's price rises above threshold.

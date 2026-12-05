@@ -1475,10 +1475,10 @@ class _AIScreenState extends State<AIScreen> {
                       }
                     } catch (_) {}
                     if (contributed < monthlyTarget) {
-                      await NotificationService.showGoalMonthlyReminder(
+                      await NotificationService.scheduleGoalReminder(
                         goalId: newGoal['id'] as int,
                         goalName: name,
-                        monthlyTarget: monthlyTarget,
+                        shortfall: monthlyTarget - contributed,
                       );
                     }
                   }
