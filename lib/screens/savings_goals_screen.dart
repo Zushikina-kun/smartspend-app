@@ -75,11 +75,16 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
     });
 
     // G-2: schedule auto-remind notifications for goals with auto_remind=1
+    // Only fire when current-month contributions are below the monthly target.
     if (!kIsWeb) {
       for (final g in goals) {
         final autoRemind = (g['auto_remind'] as int? ?? 0) == 1;
         if (autoRemind) {
-          _scheduleMonthlyGoalReminder(g);
+          final target = (g['monthly_target'] as num?)?.toDouble() ?? 0;
+          final contributed = monthlyContribs[g['id']] ?? 0.0;
+          if (target > 0 && contributed < target) {
+            _scheduleMonthlyGoalReminder(g);
+          }
         }
       }
     }
