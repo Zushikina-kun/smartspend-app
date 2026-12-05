@@ -1252,6 +1252,223 @@ class _DebtScreenState extends State<DebtScreen>
     _load();
   }
 
+  Future<void> _showRecordRebateDialog(Map<String, dynamic> plan) async {
+    final amountCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
+    String rebateType = 'Early Payoff Rebate';
+    final types = [
+      'Early Payoff Rebate',
+      'On-time Payment Cashback',
+      'Promo Discount',
+      'Other'
+    ];
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setStateDialog) => AlertDialog(
+          title: const Text('Record Rebate'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: amountCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Rebate amount (₱)',
+                  prefixText: '₱ ',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: rebateType,
+                decoration: const InputDecoration(
+                    labelText: 'Rebate type', border: OutlineInputBorder()),
+                items: types
+                    .map((t) => DropdownMenuItem(
+                        value: t,
+                        child: Text(t, style: const TextStyle(fontSize: 13))))
+                    .toList(),
+                onChanged: (v) =>
+                    setStateDialog(() => rebateType = v ?? rebateType),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Note (optional)', border: OutlineInputBorder()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Save Rebate')),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final amount = double.tryParse(amountCtrl.text) ?? 0;
+    if (amount <= 0) return;
+
+    final db = await DBService.getDB();
+    final planId = plan['id'] as int;
+    final existing = await db
+        .query('installment_plans', where: 'id = ?', whereArgs: [planId]);
+    if (existing.isEmpty) return;
+    final prev = existing.first;
+    final newCredit =
+        ((prev['credit_balance'] as num?) ?? 0).toDouble() + amount;
+    final prevRebate = ((prev['rebate_amount'] as num?) ?? 0).toDouble();
+    await db.update(
+        'installment_plans',
+        {
+          'credit_balance': newCredit,
+          'rebate_amount': prevRebate + amount,
+          'rebate_note': noteCtrl.text.trim().isEmpty
+              ? rebateType
+              : '${rebateType}: ${noteCtrl.text.trim()}',
+        },
+        where: 'id = ?',
+        whereArgs: [planId]);
+    await db.insert('installment_payments', {
+      'plan_id': planId,
+      'amount': amount,
+      'date': DateTime.now().toIso8601String().substring(0, 10),
+      'notes': 'Rebate: $rebateType',
+    });
+    _load();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+            'Rebate of ${CurrencyService.format(amount)} recorded — applied to future payments.'),
+        backgroundColor: Colors.green,
+        behavior: SnackBarBehavior.floating,
+      ));
+    }
+  }
+
+  Future<void> _showEarlyPayoffDialog(Map<String, dynamic> plan) async {
+    final planId = plan['id'] as int;
+    final monthsPaid = plan['months_paid'] as int;
+    final monthsTotal = plan['months_total'] as int;
+    final monthly = (plan['monthly_payment'] as num).toDouble();
+    final total = (plan['total_amount'] as num).toDouble();
+    final interestRate = (plan['interest_rate'] as num?)?.toDouble() ?? 0;
+
+    final remaining = ((monthsTotal - monthsPaid) * monthly).clamp(0.0, total);
+    final remainingPeriods = monthsTotal - monthsPaid;
+
+    // Rule of 78s interest rebate calculation
+    double totalInterest = 0;
+    if (interestRate > 0) {
+      totalInterest = total * (interestRate / 100) * (monthsTotal / 12);
+    }
+    double rebate = 0;
+    if (totalInterest > 0 && remainingPeriods > 0 && monthsTotal > 0) {
+      rebate = totalInterest *
+          (remainingPeriods * (remainingPeriods + 1)) /
+          (monthsTotal * (monthsTotal + 1));
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pay Off Now'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Remaining balance: ${CurrencyService.format(remaining)}'),
+            const SizedBox(height: 8),
+            if (rebate > 0) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.green.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.savings_outlined,
+                      color: Colors.green, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: Text(
+                    "You'd save ${CurrencyService.format(rebate)} in interest if you pay off now (Rule of 78s estimate)",
+                    style: const TextStyle(fontSize: 13, color: Colors.green),
+                  )),
+                ]),
+              ),
+              const SizedBox(height: 8),
+            ],
+            Text(
+                'This will mark all $remainingPeriods remaining period${remainingPeriods == 1 ? '' : 's'} as paid.'),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirm Payoff',
+                style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final db = await DBService.getDB();
+    // Mark all pending schedule rows as paid
+    final scheduleRows = await db.query('installment_schedule',
+        where: "plan_id = ? AND status != 'paid'", whereArgs: [planId]);
+    for (final row in scheduleRows) {
+      await db.update('installment_schedule',
+          {'status': 'paid', 'amount_paid': row['amount_due']},
+          where: 'id = ?', whereArgs: [row['id']]);
+    }
+    final existing = await db
+        .query('installment_plans', where: 'id = ?', whereArgs: [planId]);
+    final prevRebate = existing.isNotEmpty
+        ? ((existing.first['rebate_amount'] as num?) ?? 0).toDouble()
+        : 0.0;
+    await db.update(
+        'installment_plans',
+        {
+          'months_paid': monthsTotal,
+          'credit_balance': rebate,
+          'rebate_amount': prevRebate + rebate,
+          'rebate_note': 'Early payoff — Rule of 78s rebate',
+        },
+        where: 'id = ?',
+        whereArgs: [planId]);
+    await db.insert('installment_payments', {
+      'plan_id': planId,
+      'amount': remaining,
+      'date': DateTime.now().toIso8601String().substring(0, 10),
+      'notes': 'Early payoff — full balance cleared',
+    });
+    _load();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(rebate > 0
+            ? '🎉 Plan paid off! Saved ${CurrencyService.format(rebate)} in interest.'
+            : '🎉 Plan fully paid off!'),
+        backgroundColor: Colors.green,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+      ));
+    }
+  }
+
   Widget _buildPlansTab() {
     final cs = Theme.of(context).colorScheme;
     if (_plans.isEmpty) {
@@ -1604,6 +1821,47 @@ class _DebtScreenState extends State<DebtScreen>
                           vertical: 8, horizontal: 12),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              // Rebate / Early Payoff row
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.card_giftcard_outlined, size: 14),
+                      label: const Text("Record Rebate",
+                          style: TextStyle(fontSize: 12)),
+                      onPressed: () => _showRecordRebateDialog(p),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                            color: Colors.green.withValues(alpha: 0.5)),
+                        foregroundColor: Colors.green[700],
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 8, horizontal: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.payments_outlined, size: 14),
+                      label: const Text("Pay Off Now",
+                          style: TextStyle(fontSize: 12)),
+                      onPressed: () => _showEarlyPayoffDialog(p),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                            color: Colors.purple.withValues(alpha: 0.5)),
+                        foregroundColor: Colors.purple[700],
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 8, horizontal: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
                     ),
                   ),
                 ],

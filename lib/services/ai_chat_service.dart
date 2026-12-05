@@ -1252,7 +1252,9 @@ PH BNPL/Loan Services (2026):
         "• set_spending_limit: {\"type\":\"set_spending_limit\",\"period\":\"daily\",\"amount\":500}\n"
         "  period = 'daily' | 'weekly' | 'monthly' | 'yearly'. Use when user says 'set daily limit to 500', 'limitahan ang gastos ko ng 200 araw-araw', 'monthly spending cap 8000'.\n"
         "• add_insurance_policy: {\"type\":\"add_insurance_policy\",\"name\":\"SSS\",\"premium_amount\":560,\"frequency\":\"monthly\",\"type_name\":\"government\"}\n"
-        "  type_name = 'government' | 'life' | 'health' | 'vehicle' | 'other'. frequency = 'monthly' | 'quarterly' | 'yearly'. Use when user says 'SSS ko 560/month', 'add PhilHealth contribution', 'bagong insurance policy'.\n\n"
+        "  type_name = 'government' | 'life' | 'health' | 'vehicle' | 'other'. frequency = 'monthly' | 'quarterly' | 'yearly'. Use when user says 'SSS ko 560/month', 'add PhilHealth contribution', 'bagong insurance policy'.\n"
+        "• add_installment_rebate: {\"type\":\"add_installment_rebate\",\"plan_title\":\"X\",\"amount\":500,\"rebate_type\":\"Early Payoff Rebate\"}\n"
+        "  rebate_type = 'Early Payoff Rebate' | 'On-time Payment Cashback' | 'Promo Discount' | 'Other'. Use when user says 'rebate sa plan', 'may discount sa GLoan ko', 'cashback sa installment'. Opens the Record Rebate dialog for the named plan.\n\n"
         "CATEGORIES: Food, Transportation, Bills, Shopping, Entertainment, Gaming, Health, Education, Personal Care, Clothing, Gifts, Travel, Pets, Others.\n"
         "is_want: true=discretionary (snacks/drinks/junk food, entertainment, gaming, shopping, gifts, travel, dining out at restaurants). false=essential (meals/breakfast/lunch/dinner/brunch, transport, groceries, medicine, tuition, bills, health).\n"
         "IMPORTANT is_want rules: Breakfast/Lunch/Dinner/Brunch/Meal → is_want:false (essential food). Snacks/drinks/energy drinks/junk food → is_want:true. Jeepney/tricycle/bus/commute → is_want:false. Games/steam → is_want:true. Shopping category (gadgets, peripherals, accessories, appliances, clothes, online orders) → is_want:true unless the user explicitly says it is for work or school (e.g. 'work keyboard', 'school uniform'). Juice/soda/energy drinks (Sting, Cobra, Tropicana, Gatorade, Nestea, Pepsi, Coke) → is_want:true.\n"
@@ -1896,6 +1898,9 @@ PH BNPL/Loan Services (2026):
         return p['title'] != null &&
             (p['total_amount'] as num?)?.toDouble() != null &&
             (p['monthly_payment'] as num?)?.toDouble() != null;
+      case 'add_installment_rebate':
+        return p['plan_title'] != null &&
+            (p['amount'] as num?)?.toDouble() != null;
       // Actions that need no field validation — they are advisory/read-only
       case 'explain_fhs_breakdown':
       case 'generate_monthly_plan':

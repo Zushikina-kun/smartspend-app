@@ -2361,6 +2361,50 @@ class _AIScreenState extends State<AIScreen> {
                 "✅ $insName added: ₱${insPremium.toStringAsFixed(0)}/$insFreq (next due: $nextDue)");
           }
           break;
+        case 'add_installment_rebate':
+          // Record a rebate on an installment plan
+          final rebatePlanTitle = action.params['plan_title'] as String? ?? '';
+          final rebateAmt = (action.params['amount'] as num?)?.toDouble() ?? 0;
+          final rebateType = action.params['rebate_type'] as String? ?? 'Other';
+          if (rebateAmt > 0 && rebatePlanTitle.isNotEmpty) {
+            final db = await DBService.getDB();
+            final plans = await db.query('installment_plans');
+            final match = plans
+                .where((pl) => (pl['title'] as String)
+                    .toLowerCase()
+                    .contains(rebatePlanTitle.toLowerCase()))
+                .firstOrNull;
+            if (match != null) {
+              final planId = match['id'] as int;
+              final newCredit =
+                  ((match['credit_balance'] as num?) ?? 0).toDouble() +
+                      rebateAmt;
+              final prevRebate =
+                  ((match['rebate_amount'] as num?) ?? 0).toDouble();
+              await db.update(
+                  'installment_plans',
+                  {
+                    'credit_balance': newCredit,
+                    'rebate_amount': prevRebate + rebateAmt,
+                    'rebate_note': rebateType,
+                  },
+                  where: 'id = ?',
+                  whereArgs: [planId]);
+              await db.insert('installment_payments', {
+                'plan_id': planId,
+                'amount': rebateAmt,
+                'date': DateTime.now().toIso8601String().substring(0, 10),
+                'notes': 'Rebate: $rebateType',
+              });
+              fireEvent(AppEvent.expenseChanged);
+              _showActionSnackbar(
+                  "✅ Rebate of ₱${rebateAmt.toStringAsFixed(2)} recorded on \"${match['title']}\"");
+            } else {
+              _showActionSnackbar(
+                  "⚠️ Plan \"$rebatePlanTitle\" not found — check spelling.");
+            }
+          }
+          break;
       }
     } catch (e) {
       // Show error so we know if something failed

@@ -398,6 +398,9 @@ class DBService {
       "ALTER TABLE chat_history ADD COLUMN session_id INTEGER",
       // Feature A — installment schedule columns
       "ALTER TABLE installment_plans ADD COLUMN credit_balance REAL NOT NULL DEFAULT 0",
+      // Feature A-2 — rebate tracking columns
+      "ALTER TABLE installment_plans ADD COLUMN rebate_amount REAL DEFAULT 0",
+      "ALTER TABLE installment_plans ADD COLUMN rebate_note TEXT",
       // Feature B — wallet audit recovery columns
       "ALTER TABLE wallets ADD COLUMN last_verified_balance REAL",
       "ALTER TABLE wallets ADD COLUMN last_verified_at TEXT",
