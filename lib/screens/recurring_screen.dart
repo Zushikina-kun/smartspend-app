@@ -1079,6 +1079,96 @@ class _RecurringScreenState extends State<RecurringScreen> {
                                         style: TextStyle(fontSize: 14)),
                                   ),
                                 ),
+                                // Context menu — skip/pause/edit/delete
+                                PopupMenuButton<String>(
+                                  icon: const Icon(Icons.more_vert, size: 16),
+                                  padding: EdgeInsets.zero,
+                                  tooltip: 'Options',
+                                  onSelected: (value) {
+                                    if (value == 'skip') {
+                                      _showSwipeMenu(item);
+                                    } else if (value == 'pause') {
+                                      _togglePause(item);
+                                    } else if (value == 'edit') {
+                                      _showAddDialog(existing: item);
+                                    } else if (value == 'delete') {
+                                      showDialog<bool>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title: const Text("Delete Recurring"),
+                                          content: Text(
+                                              "Delete \"${item['title']}\"? It will stop recurring."),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, false),
+                                              child: const Text("Cancel"),
+                                            ),
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, true),
+                                              child: const Text("Delete",
+                                                  style: TextStyle(
+                                                      color: Colors.red)),
+                                            ),
+                                          ],
+                                        ),
+                                      ).then((confirm) async {
+                                        if (confirm == true) {
+                                          await DBService.deleteRecurring(
+                                              item['id'] as int);
+                                          _load();
+                                        }
+                                      });
+                                    }
+                                  },
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem(
+                                      value: 'skip',
+                                      child: Row(children: [
+                                        const Icon(Icons.skip_next_outlined,
+                                            size: 16),
+                                        const SizedBox(width: 8),
+                                        Text(isSkipPending
+                                            ? 'Cancel skip'
+                                            : 'Skip next'),
+                                      ]),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'pause',
+                                      child: Row(children: [
+                                        Icon(
+                                            isIndefinitelyPaused
+                                                ? Icons.play_arrow_outlined
+                                                : Icons.pause_outlined,
+                                            size: 16),
+                                        const SizedBox(width: 8),
+                                        Text(isIndefinitelyPaused
+                                            ? 'Resume'
+                                            : 'Pause'),
+                                      ]),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'edit',
+                                      child: Row(children: [
+                                        Icon(Icons.edit_outlined, size: 16),
+                                        SizedBox(width: 8),
+                                        Text('Edit'),
+                                      ]),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'delete',
+                                      child: Row(children: [
+                                        Icon(Icons.delete_outline,
+                                            size: 16, color: Colors.red),
+                                        SizedBox(width: 8),
+                                        Text('Delete',
+                                            style:
+                                                TextStyle(color: Colors.red)),
+                                      ]),
+                                    ),
+                                  ],
+                                ),
                               ],
                             ),
                             onLongPress: () => _showAddDialog(existing: item),
