@@ -1452,16 +1452,35 @@ class _AIScreenState extends State<AIScreen> {
                   snapshot: {'id': goals.first['id'] as int},
                 ));
                 // Wire auto_remind notification: show a monthly reminder for new goals
+                // only when this month's contributions are below the monthly target.
                 if (!kIsWeb) {
                   final newGoal = goals.first;
                   final monthlyTarget =
                       (newGoal['monthly_target'] as num?)?.toDouble() ?? 0;
                   if (monthlyTarget > 0) {
-                    await NotificationService.showGoalMonthlyReminder(
-                      goalId: newGoal['id'] as int,
-                      goalName: name,
-                      monthlyTarget: monthlyTarget,
-                    );
+                    // Guard: skip if user already contributed >= target this month
+                    final now = DateTime.now();
+                    final monthKey =
+                        '${now.year}-${now.month.toString().padLeft(2, '0')}';
+                    double contributed = 0;
+                    try {
+                      final history =
+                          await DBService.getGoalContributionHistory(
+                              newGoal['id'] as int);
+                      for (final h in history) {
+                        final ts = h['timestamp'] as String? ?? '';
+                        if (ts.startsWith(monthKey)) {
+                          contributed += (h['delta'] as num?)?.toDouble() ?? 0;
+                        }
+                      }
+                    } catch (_) {}
+                    if (contributed < monthlyTarget) {
+                      await NotificationService.showGoalMonthlyReminder(
+                        goalId: newGoal['id'] as int,
+                        goalName: name,
+                        monthlyTarget: monthlyTarget,
+                      );
+                    }
                   }
                 }
               }

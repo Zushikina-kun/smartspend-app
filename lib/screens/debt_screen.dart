@@ -412,7 +412,14 @@ class _DebtScreenState extends State<DebtScreen>
                                   child: const Text('View expense',
                                       style: TextStyle(fontSize: 11)),
                                 )
-                              : null,
+                              : Tooltip(
+                                  message:
+                                      'Expense link not available for payments\nrecorded before this feature was added.',
+                                  child: Icon(Icons.link_off,
+                                      size: 16,
+                                      color:
+                                          cs.onSurface.withValues(alpha: 0.3)),
+                                ),
                         );
                       },
                     ),
