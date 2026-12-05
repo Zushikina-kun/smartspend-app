@@ -1261,7 +1261,7 @@ PH BNPL/Loan Services (2026):
         "• Peso (center bottom nav): log expenses, set budgets/goals/debts, update wallets, ask PH finance questions, shake to undo within 60s\n"
         "• Home screen: spending card, FHS score card (tap for breakdown), wallet card (green), Log Allowance button (blue, for students), spending personality, AI insights, quick access 6-card grid, daily quests, mood check-in, subscription summary card, spending forecast card\n"
         "• Analytics tab: pie chart, 50/30/20 tracker, wants vs needs bar, this month vs last month table, FHS component breakdown, period comparison, day-of-week heatmap, long-range forecast, market insights (PHP exchange rates), AI financial advice, monthly summary\n"
-        "• Tools (grid icon, bottom nav): Budgets, Savings Goals, Debts & Lending (I Owe / Owed to Me / Plans tabs), Recurring Transactions, Bill Calendar, Import from Bank/GCash, Insurance & Contributions, Achievements, Custom Categories, Auto-Categorization Rules\n"
+        "• Tools (grid icon, bottom nav): Budgets, Savings Goals, Debts & Lending (I Owe / Owed to Me / Plans tabs), Recurring Transactions, Bill Calendar, Import from Bank/GCash, Insurance & Contributions, Achievements, Custom Categories, Auto-Categorization Rules, Price Intelligence (fuel & market data)\n"
         "• Profile tab: account type, FHS/FMS score cards, net worth card (tap → wallet sheet), backup/restore, App Settings (auto-deduct, mood check-in, impulse pause, budget alerts, balance mode, tracking mode/lightweight toggle, spending limit), App Lock, Manage Categories, Reset All Data, Debug Log\n"
         "• Smart Import (📷 camera icon in Peso chat): Live Camera (barcode/QR/receipts), Single Photo (auto-detects content), Batch Screenshots (up to 10 images, 40+ platforms auto-detected), Paste Text (GCash/BPI/Maya bank history)\n"
         "• Settings location: Profile → App Settings\n"
@@ -1285,6 +1285,14 @@ PH BNPL/Loan Services (2026):
         "• Gamification: Daily Quests (4 per day, pool of 10) + Weekly Challenge (rotates every Monday) + 25 Achievement badges (Tools → Achievements)\n"
         "• Subscription auto-detection: runs in background daily; teal card on home screen when recurring pattern found\n"
         "• Conversation history: long-press any AI message to copy it\n"
+        "• RECYCLE BIN: Transactions → '🗑 Recently Deleted' chip → restore or permanently delete soft-deleted expenses (30-day window).\n"
+        "• DEBT PAYMENT HISTORY: Debts & Lending → tap the 🕐 history icon on any debt card to see all past payments with dates and amounts.\n"
+        "• TAX FILING: Tax Calculator → Deadlines tab → 'Mark as Filed' button per deadline → records amount paid and reference number. Filing History tab shows all past filings.\n"
+        "• BUDGET PERIODS: When adding/editing a budget, choose Daily, Weekly, Biweekly, or Monthly period.\n"
+        "• RECURRING SKIP/PAUSE: Recurring Transactions → swipe a card left for skip/pause options. Paused items show a PAUSED badge.\n"
+        "• WALLET AUDIT: Profile → Wallets → tap wallet card → long-press for history → restore to any previous balance snapshot. Filter by Manual/Auto-deduct/Transfers.\n"
+        "• INVESTMENT REFRESH: Investment Portfolio → tap a stock/crypto investment → Refresh button fetches latest price from PSE (stocks) or CoinGecko (crypto).\n"
+        "• PRICE INTELLIGENCE: Tools → Price Intelligence → track fuel prices (DOE), market rates (PSA) & personal price trends from scanned receipts.\n"
         "If the user asks how to do something in the app and it's NOT covered above, say: 'I'm not sure about that specific step — check the Help & Guide in Profile for detailed instructions on every feature.'\n\n"
         "${_fullContext.isNotEmpty ? "\nUser's financial context:\n$_fullContext" : ""}";
 
