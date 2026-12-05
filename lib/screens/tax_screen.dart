@@ -6,6 +6,7 @@ import '../services/tax_reminder_service.dart';
 import '../services/db_service.dart';
 import '../services/currency_service.dart';
 import '../widgets/info_button.dart';
+import 'add_expense_screen.dart';
 
 class TaxScreen extends StatefulWidget {
   const TaxScreen({Key? key}) : super(key: key);
@@ -443,6 +444,22 @@ class _TaxScreenState extends State<TaxScreen>
           SnackBar(
             content: Text('✅ $name marked as filed.'),
             duration: const Duration(seconds: 3),
+            action: amountPaid > 0
+                ? SnackBarAction(
+                    label: 'Log as Expense',
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AddExpenseScreen(
+                            initialText:
+                                'BIR Tax $name ₱${amountPaid.toStringAsFixed(2)}',
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                : null,
           ),
         );
       }

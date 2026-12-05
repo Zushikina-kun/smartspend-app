@@ -13,6 +13,7 @@ import '../services/event_bus.dart';
 import '../widgets/info_button.dart';
 import '../widgets/peso_screen_tip.dart';
 import '../widgets/peso_mascot.dart';
+import 'transactions_screen.dart';
 
 class DebtScreen extends StatefulWidget {
   /// 0 = I Owe, 1 = Owed to Me, 2 = Plans
@@ -382,6 +383,7 @@ class _DebtScreenState extends State<DebtScreen>
                         final amount = (p['amount'] as num?)?.toDouble() ?? 0;
                         final date = p['date'] as String? ?? '';
                         final notes = p['notes'] as String? ?? '';
+                        final expenseId = p['expense_id'] as int?;
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const CircleAvatar(
@@ -397,6 +399,20 @@ class _DebtScreenState extends State<DebtScreen>
                             notes.isNotEmpty ? '$date · $notes' : date,
                             style: const TextStyle(fontSize: 11),
                           ),
+                          trailing: expenseId != null
+                              ? TextButton(
+                                  onPressed: () {
+                                    Navigator.pop(context);
+                                    Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                            builder: (_) =>
+                                                const TransactionsScreen()));
+                                  },
+                                  child: const Text('View expense',
+                                      style: TextStyle(fontSize: 11)),
+                                )
+                              : null,
                         );
                       },
                     ),
