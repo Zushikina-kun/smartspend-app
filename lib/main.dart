@@ -102,7 +102,12 @@ void main() async {
     // Proactive nudges — forward-looking alerts (subscription due, pace high, goal close, etc.)
     ProactiveNudgeService.check();
     // Background refresh of government data feeds (fire-and-forget)
-    DoeService.refreshInBackground();
+    // Force a refresh if DOE data has never been successfully fetched
+    DoeService.isLiveFeedUnavailable().then((unavailable) {
+      DoeService.refreshInBackground(forceIfNeverFetched: unavailable);
+    }).catchError((_) {
+      DoeService.refreshInBackground();
+    });
     PsaService.refreshInBackground();
     runApp(const SmartSpendApp());
   }, (error, stack) {

@@ -249,7 +249,7 @@ class DoeService {
   }
 
   /// Fire-and-forget background refresh.
-  static void refreshInBackground() {
-    getFuelPrices(forceRefresh: false);
+  static void refreshInBackground({bool forceIfNeverFetched = false}) {
+    getFuelPrices(forceRefresh: forceIfNeverFetched);
   }
 }

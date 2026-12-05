@@ -59,6 +59,7 @@ import 'batch_image_import_screen.dart';
 import 'smart_camera_screen.dart';
 import 'chat_history_screen.dart';
 import 'data_quality_screen.dart';
+import 'price_intelligence_screen.dart';
 import 'help_screen.dart';
 import 'debt_payoff_screen.dart';
 import 'debt_calculator_screen.dart';
@@ -1956,6 +1957,16 @@ class _QuickAccessHubState extends State<_QuickAccessHub> {
       (
         'TOOLS',
         [
+          (
+            Icons.price_check,
+            "Price Intelligence",
+            "Track fuel prices (DOE), market rates (PSA) & personal price trends",
+            Colors.teal,
+            () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const PriceIntelligenceScreen()))
+          ),
           (
             Icons.trending_up_outlined,
             "Cash Flow Forecast",
@@ -5916,69 +5927,74 @@ class _DashboardState extends State<Dashboard> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Colors.lightBlue.withValues(alpha: 0.08),
-              Colors.lightBlue.withValues(alpha: 0.03),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: Colors.lightBlue.withValues(alpha: 0.3),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.lightbulb, color: Colors.amber, size: 22),
-                const SizedBox(width: 8),
-                const Text(
-                  'Price Alert',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: () async {
-                    await PriceIntelligenceService.dismissAlert(
-                        alert['productName'] as String);
-                    _loadData();
-                  },
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                ),
+      child: GestureDetector(
+        onTap: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const PriceIntelligenceScreen())),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Colors.lightBlue.withValues(alpha: 0.08),
+                Colors.lightBlue.withValues(alpha: 0.03),
               ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
-            const SizedBox(height: 8),
-            Text(
-              '${alert['productName']} at ${alert['storeName']} costs ${CurrencyService.format(alert['pricePaid'])} '
-              'but it\'s available for ${CurrencyService.format(alert['lowestPrice'])} at ${alert['lowestStore']}',
-              style: const TextStyle(fontSize: 14),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: Colors.lightBlue.withValues(alpha: 0.3),
             ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.green.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.lightbulb, color: Colors.amber, size: 22),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Price Alert',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () async {
+                      await PriceIntelligenceService.dismissAlert(
+                          alert['productName'] as String);
+                      _loadData();
+                    },
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
               ),
-              child: Text(
-                'Save ${CurrencyService.format(alert['savings'])}',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.green,
+              const SizedBox(height: 8),
+              Text(
+                '${alert['productName']} at ${alert['storeName']} costs ${CurrencyService.format(alert['pricePaid'])} '
+                'but it\'s available for ${CurrencyService.format(alert['lowestPrice'])} at ${alert['lowestStore']}',
+                style: const TextStyle(fontSize: 14),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.green.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'Save ${CurrencyService.format(alert['savings'])}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -917,6 +917,7 @@ class _FuelPricesTabState extends State<_FuelPricesTab> {
   bool _loading = true;
   int? _ageDays;
   bool _isStale = false;
+  bool _isLiveFeedUnavailable = false;
 
   @override
   void initState() {
@@ -929,11 +930,13 @@ class _FuelPricesTabState extends State<_FuelPricesTab> {
     final prices = await DoeService.getFuelPrices(forceRefresh: forceRefresh);
     final age = await DoeService.cacheAgeDays();
     final stale = await DoeService.isDataStale();
+    final liveFeedUnavailable = await DoeService.isLiveFeedUnavailable();
     if (mounted) {
       setState(() {
         _prices = prices;
         _ageDays = age;
         _isStale = stale;
+        _isLiveFeedUnavailable = liveFeedUnavailable;
         _loading = false;
       });
     }
@@ -978,6 +981,8 @@ class _FuelPricesTabState extends State<_FuelPricesTab> {
           const SizedBox(height: 8),
           _buildUpdateLabel(cs),
           const SizedBox(height: 16),
+          if (_isLiveFeedUnavailable && !_loading)
+            _buildLiveFeedUnavailableBanner(cs),
           if (_isStale && !_loading) _buildStaleWarning(cs),
           if (_loading)
             const Center(
@@ -1037,6 +1042,28 @@ class _FuelPricesTabState extends State<_FuelPricesTab> {
         Expanded(
           child: Text('Data is over 14 days old. Pull down to try refreshing.',
               style: TextStyle(fontSize: 12, color: Colors.orange)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _buildLiveFeedUnavailableBanner(ColorScheme cs) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.amber.shade50,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.amber.shade300),
+      ),
+      child: const Row(children: [
+        Icon(Icons.info_outline, color: Colors.amber, size: 18),
+        SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'Live DOE fuel prices unavailable — showing reference data. Pull down to retry.',
+            style: TextStyle(fontSize: 12, color: Colors.black87),
+          ),
         ),
       ]),
     );

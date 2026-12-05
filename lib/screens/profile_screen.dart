@@ -3271,23 +3271,27 @@ class WalletsSheetState extends State<WalletsSheet> {
       return;
     }
     // Biometric / PIN lock before any manual balance edit
-    try {
-      final auth = LocalAuthentication();
-      final ok = await auth.authenticate(
-        localizedReason: 'Confirm wallet balance change',
-        options: const AuthenticationOptions(biometricOnly: false),
-      );
-      if (!ok) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Authentication required to edit wallet balance.'),
-            behavior: SnackBarBehavior.floating,
-          ));
+    final auth = LocalAuthentication();
+    final deviceSupported = await auth.isDeviceSupported();
+    final available = deviceSupported
+        ? await auth.getAvailableBiometrics()
+        : <BiometricType>[];
+    final hasAuth = deviceSupported && available.isNotEmpty;
+    if (hasAuth) {
+      try {
+        final ok = await auth.authenticate(
+          localizedReason: 'Confirm wallet balance change',
+          options: const AuthenticationOptions(biometricOnly: false),
+        );
+        if (!ok) {
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content:
+                    Text('Authentication required to edit wallet balance.'),
+                behavior: SnackBarBehavior.floating));
+          return;
         }
-        return;
-      }
-    } catch (_) {
-      // local_auth not available on this device — allow edit
+      } catch (_) {/* platform not supported — allow edit */}
     }
     final ctrl = TextEditingController(
         text: (wallet['balance'] as num) > 0
