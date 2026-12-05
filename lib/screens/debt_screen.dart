@@ -406,8 +406,8 @@ class _DebtScreenState extends State<DebtScreen>
                                     Navigator.push(
                                         context,
                                         MaterialPageRoute(
-                                            builder: (_) =>
-                                                const TransactionsScreen()));
+                                            builder: (_) => TransactionsScreen(
+                                                initialIds: [expenseId!])));
                                   },
                                   child: const Text('View expense',
                                       style: TextStyle(fontSize: 11)),
@@ -1355,9 +1355,11 @@ class _DebtScreenState extends State<DebtScreen>
         whereArgs: [planId]);
     await db.insert('installment_payments', {
       'plan_id': planId,
+      'schedule_id': 0,
       'amount': amount,
-      'date': DateTime.now().toIso8601String().substring(0, 10),
+      'payment_date': DateTime.now().toIso8601String().substring(0, 10),
       'notes': 'Rebate: $rebateType',
+      'created_at': DateTime.now().toIso8601String(),
     });
     _load();
     if (mounted) {
@@ -1468,9 +1470,11 @@ class _DebtScreenState extends State<DebtScreen>
         whereArgs: [planId]);
     await db.insert('installment_payments', {
       'plan_id': planId,
+      'schedule_id': 0,
       'amount': remaining,
-      'date': DateTime.now().toIso8601String().substring(0, 10),
+      'payment_date': DateTime.now().toIso8601String().substring(0, 10),
       'notes': 'Early payoff — full balance cleared',
+      'created_at': DateTime.now().toIso8601String(),
     });
     _load();
     if (mounted) {

@@ -28,6 +28,7 @@ import '../services/undo_service.dart';
 import '../services/behavioral_feedback_service.dart';
 import '../services/app_config.dart';
 import '../services/analytics_service.dart';
+import '../services/notification_service.dart';
 import '../services/rate_limit_service.dart';
 import '../main.dart' show themeService;
 import '../models/expense.dart';
@@ -1450,6 +1451,19 @@ class _AIScreenState extends State<AIScreen> {
                   type: 'add_goal',
                   snapshot: {'id': goals.first['id'] as int},
                 ));
+                // Wire auto_remind notification: show a monthly reminder for new goals
+                if (!kIsWeb) {
+                  final newGoal = goals.first;
+                  final monthlyTarget =
+                      (newGoal['monthly_target'] as num?)?.toDouble() ?? 0;
+                  if (monthlyTarget > 0) {
+                    await NotificationService.showGoalMonthlyReminder(
+                      goalId: newGoal['id'] as int,
+                      goalName: name,
+                      monthlyTarget: monthlyTarget,
+                    );
+                  }
+                }
               }
             } catch (_) {}
             _showActionSnackbar(
@@ -2392,9 +2406,12 @@ class _AIScreenState extends State<AIScreen> {
                   whereArgs: [planId]);
               await db.insert('installment_payments', {
                 'plan_id': planId,
+                'schedule_id': 0,
                 'amount': rebateAmt,
-                'date': DateTime.now().toIso8601String().substring(0, 10),
+                'payment_date':
+                    DateTime.now().toIso8601String().substring(0, 10),
                 'notes': 'Rebate: $rebateType',
+                'created_at': DateTime.now().toIso8601String(),
               });
               fireEvent(AppEvent.expenseChanged);
               _showActionSnackbar(

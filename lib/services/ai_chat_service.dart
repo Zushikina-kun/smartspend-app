@@ -1291,7 +1291,7 @@ PH BNPL/Loan Services (2026):
         "• DEBT PAYMENT HISTORY: Debts & Lending → tap the 🕐 history icon on any debt card to see all past payments with dates and amounts.\n"
         "• TAX FILING: Tax Calculator → Deadlines tab → 'Mark as Filed' button per deadline → records amount paid and reference number. Filing History tab shows all past filings.\n"
         "• BUDGET PERIODS: When adding/editing a budget, choose Daily, Weekly, Biweekly, or Monthly period.\n"
-        "• RECURRING SKIP/PAUSE: Recurring Transactions → swipe a card left for skip/pause options. Paused items show a PAUSED badge.\n"
+        "• RECURRING SKIP/PAUSE: Recurring Transactions → tap the ⋮ menu on any card for Skip Next, Pause, Edit, Delete options. You can also swipe a card left for the same skip/pause options. Paused items show a PAUSED badge.\n"
         "• WALLET AUDIT: Profile → Wallets → tap wallet card → long-press for history → restore to any previous balance snapshot. Filter by Manual/Auto-deduct/Transfers.\n"
         "• INVESTMENT REFRESH: Investment Portfolio → tap a stock/crypto investment → Refresh button fetches latest price from PSE (stocks) or CoinGecko (crypto).\n"
         "• PRICE INTELLIGENCE: Tools → Price Intelligence → track fuel prices (DOE), market rates (PSA) & personal price trends from scanned receipts.\n"
