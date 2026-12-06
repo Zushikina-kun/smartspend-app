@@ -77,7 +77,11 @@ class TransactionsScreen extends StatefulWidget {
   /// Optional: pre-filter to only show these expense IDs on open.
   /// Used by Data Quality screen to show affected expenses.
   final List<int>? initialIds;
-  const TransactionsScreen({super.key, this.initialIds});
+
+  /// Optional: pre-select this category filter on open.
+  /// Used by Budget and Analytics screens for contextual navigation.
+  final String? initialCategory;
+  const TransactionsScreen({super.key, this.initialIds, this.initialCategory});
 
   @override
   State<TransactionsScreen> createState() => _TransactionsScreenState();
@@ -152,6 +156,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     super.initState();
     PesoContextService.setScreen('transactions');
     _restoreFilter();
+    // Apply initialCategory after filter restore (overrides saved filter)
+    if (widget.initialCategory != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted)
+          setState(() => _selectedCategory = widget.initialCategory!);
+      });
+    }
     _load();
     // Re-sort and reload whenever an expense is added, updated, or deleted
     // elsewhere (e.g. via the AI chat update_expense action).

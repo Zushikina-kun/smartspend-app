@@ -37,6 +37,8 @@ import 'ofw/remittance_screen.dart';
 import 'ofw/balikbayan_tracker_screen.dart';
 import 'net_worth_screen.dart';
 import 'price_intelligence_screen.dart';
+import 'debt_payoff_screen.dart';
+import 'ai_screen.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -377,16 +379,27 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     } catch (_) {}
 
     // DTI: load active installment plan monthly obligations
+    // GROUP 6: Use current-period amount_due from schedule when available
     try {
       final plans = await DBService.getInstallmentPlans();
       double installmentTotal = 0;
       for (final p in plans) {
         final monthsPaid = (p['months_paid'] as int?) ?? 0;
         final monthsTotal = (p['months_total'] as int?) ?? 0;
-        final monthly = (p['monthly_payment'] as num?)?.toDouble() ?? 0;
-        if (monthsPaid < monthsTotal) {
-          installmentTotal += monthly;
+        if (monthsPaid >= monthsTotal) continue;
+        double monthly = (p['monthly_payment'] as num?)?.toDouble() ?? 0;
+        final schedJson = p['payment_schedule_json'] as String?;
+        if (schedJson != null && schedJson.isNotEmpty) {
+          try {
+            final pendingPeriod =
+                await DBService.getPendingPeriod(p['id'] as int);
+            if (pendingPeriod != null) {
+              monthly =
+                  (pendingPeriod['amount_due'] as num? ?? monthly).toDouble();
+            }
+          } catch (_) {}
         }
+        installmentTotal += monthly;
       }
       if (mounted) {
         setState(() => _installmentMonthlyTotal = installmentTotal);
@@ -816,6 +829,20 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     MaterialPageRoute(
                         builder: (_) => const TransactionsScreen()))
                 .then((_) => _loadData()),
+          ),
+          // GROUP 8: Ask Peso shortcut
+          IconButton(
+            icon: const Icon(Icons.smart_toy_outlined),
+            tooltip: "Ask Peso",
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const AIScreen(
+                  initialMessage:
+                      "Analyze my spending this month and give me 3 recommendations",
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -3776,52 +3803,65 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                           : Colors.green;
                                   return Padding(
                                     padding: const EdgeInsets.only(bottom: 10),
-                                    child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(children: [
-                                            Expanded(
-                                                child: Text(cat,
-                                                    style: const TextStyle(
-                                                        fontSize: 12,
-                                                        fontWeight:
-                                                            FontWeight.w600))),
-                                            Text(
-                                              isOver
-                                                  ? "Over ₱${(-remaining).toStringAsFixed(0)}"
-                                                  : "₱${remaining.toStringAsFixed(0)} left · ₱${dailyPace.toStringAsFixed(0)}/day",
-                                              style: TextStyle(
-                                                  fontSize: 10, color: color),
-                                            ),
-                                          ]),
-                                          const SizedBox(height: 4),
-                                          Row(children: [
-                                            Expanded(
-                                              child: ClipRRect(
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                                child: LinearProgressIndicator(
-                                                  value: ratio,
-                                                  minHeight: 7,
-                                                  backgroundColor: color
-                                                      .withValues(alpha: 0.12),
-                                                  valueColor:
-                                                      AlwaysStoppedAnimation(
-                                                          color),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => TransactionsScreen(
+                                              initialCategory: cat),
+                                        ),
+                                      ),
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(children: [
+                                              Expanded(
+                                                  child: Text(cat,
+                                                      style: const TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight
+                                                              .w600))),
+                                              Text(
+                                                isOver
+                                                    ? "Over ₱${(-remaining).toStringAsFixed(0)}"
+                                                    : "₱${remaining.toStringAsFixed(0)} left · ₱${dailyPace.toStringAsFixed(0)}/day",
+                                                style: TextStyle(
+                                                    fontSize: 10, color: color),
+                                              ),
+                                            ]),
+                                            const SizedBox(height: 4),
+                                            Row(children: [
+                                              Expanded(
+                                                child: ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(4),
+                                                  child:
+                                                      LinearProgressIndicator(
+                                                    value: ratio,
+                                                    minHeight: 7,
+                                                    backgroundColor:
+                                                        color.withValues(
+                                                            alpha: 0.12),
+                                                    valueColor:
+                                                        AlwaysStoppedAnimation(
+                                                            color),
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              "₱${spentAmt.toStringAsFixed(0)} / ₱${budgetAmt.toStringAsFixed(0)}",
-                                              style: TextStyle(
-                                                  fontSize: 10,
-                                                  color: cs.onSurface
-                                                      .withValues(alpha: 0.5)),
-                                            ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                "₱${spentAmt.toStringAsFixed(0)} / ₱${budgetAmt.toStringAsFixed(0)}",
+                                                style: TextStyle(
+                                                    fontSize: 10,
+                                                    color: cs.onSurface
+                                                        .withValues(
+                                                            alpha: 0.5)),
+                                              ),
+                                            ]),
                                           ]),
-                                        ]),
+                                    ),
                                   );
                                 }),
                               ],
@@ -4661,7 +4701,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         "• 50% on Needs — essentials like food, transport, bills, health\n"
                         "• 30% on Wants — shopping, entertainment, others\n"
                         "• 20% on Savings — money left unspent\n\n"
-                        "Green = on track, Orange = slightly over, Red = over budget."),
+                        "Green = on track, Orange = slightly over, Red = over budget.\n\n"
+                        "─── vs. Want/Need tag-based view ───\n"
+                        "The 50/30/20 card groups expenses by category (Food → Need, Entertainment → Want). "
+                        "The Want/Need bar chart below uses the per-expense tag you set manually in Add/Edit Expense. "
+                        "They may differ when a category has both wants and needs (e.g. Food includes both groceries and coffee shop)."),
                     actions: [
                       TextButton(
                           onPressed: () => Navigator.pop(context),
@@ -4861,6 +4905,20 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           Text(
               "Bills + installment plans: ${CurrencyService.format(monthlyDebtPayments)} / Income: ${CurrencyService.format(_monthlyIncome)}",
               style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const DebtPayoffScreen())),
+              icon: const Icon(Icons.trending_up, size: 14),
+              label: const Text('Improve ↗', style: TextStyle(fontSize: 12)),
+              style: TextButton.styleFrom(
+                  foregroundColor: Colors.deepPurple,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+            ),
+          ),
         ],
       ),
     );
@@ -4968,6 +5026,22 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               "Keep it in a high-yield savings account (GoTyme 5%, Tonik 4%, Maya 3.5%) for easy access. (rates as of Nov 2026 — verify before depositing)",
               style:
                   TextStyle(fontSize: 11, color: Colors.grey[700], height: 1.4),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const SavingsGoalsScreen())),
+              icon: const Icon(Icons.savings_outlined, size: 14),
+              label: const Text('Set Goal ↗', style: TextStyle(fontSize: 12)),
+              style: TextButton.styleFrom(
+                  foregroundColor: Colors.teal,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
             ),
           ),
         ],

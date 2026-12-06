@@ -44,7 +44,10 @@ import 'bank_import_screen.dart';
 import 'batch_image_import_screen.dart';
 
 class AIScreen extends StatefulWidget {
-  const AIScreen({super.key});
+  /// Optional message to pre-fill the input field on open.
+  /// Used by contextual "Ask Peso" shortcuts across the app.
+  final String? initialMessage;
+  const AIScreen({super.key, this.initialMessage});
 
   @override
   State<AIScreen> createState() => _AIScreenState();
@@ -85,6 +88,14 @@ class _AIScreenState extends State<AIScreen> {
   void initState() {
     super.initState();
     _loadContext();
+    // Pre-fill input if an initialMessage was provided by a contextual shortcut
+    if (widget.initialMessage != null && widget.initialMessage!.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() => _controller.text = widget.initialMessage!);
+        }
+      });
+    }
     // _checkClipboardForTransaction is deferred to didChangeDependencies so
     // it only fires when the AI tab is actually opened, not at HomeScreen
     // startup (all tabs are pre-initialized in an IndexedStack on Android 12+
