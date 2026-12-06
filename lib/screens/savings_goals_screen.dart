@@ -1431,6 +1431,57 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                                         ),
                                       ),
                                     ),
+                                  // GROUP 4B: Round-up contributions chip
+                                  FutureBuilder<double>(
+                                    future: DBService.getRoundUpTotalForGoal(
+                                        g['id'] as int),
+                                    builder: (ctx, snap) {
+                                      final roundUp = snap.data ?? 0.0;
+                                      if (roundUp <= 0)
+                                        return const SizedBox.shrink();
+                                      return Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: ActionChip(
+                                          label: Text(
+                                            '₱${roundUp.toStringAsFixed(2)} from round-ups',
+                                            style:
+                                                const TextStyle(fontSize: 11),
+                                          ),
+                                          avatar: const Icon(
+                                              Icons.savings_outlined,
+                                              size: 14),
+                                          backgroundColor: Colors.green
+                                              .withValues(alpha: 0.08),
+                                          side: BorderSide(
+                                              color: Colors.green
+                                                  .withValues(alpha: 0.3)),
+                                          onPressed: () {
+                                            showDialog(
+                                              context: context,
+                                              builder: (_) => AlertDialog(
+                                                title: const Text(
+                                                    'Round-Up Savings'),
+                                                content: Text(
+                                                    '₱${roundUp.toStringAsFixed(2)} has been automatically saved to this goal through round-up savings. '
+                                                    'Round-ups are the small amounts added to reach the next whole number when you log an expense.'),
+                                                actions: [
+                                                  TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                              context),
+                                                      child: const Text('OK')),
+                                                ],
+                                              ),
+                                            );
+                                          },
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 4, vertical: 0),
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ], // closes Column children
                               ), // closes Column
                             ), // closes Card Padding

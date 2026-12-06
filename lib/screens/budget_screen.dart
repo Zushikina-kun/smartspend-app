@@ -13,6 +13,8 @@ import '../widgets/history_sheet.dart';
 import '../widgets/info_button.dart';
 import '../widgets/peso_screen_tip.dart';
 import '../widgets/peso_mascot.dart';
+import 'transactions_screen.dart';
+import 'ai_screen.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -395,7 +397,21 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 "Pace indicator: based on how far through the month you are, it tells you if you're spending faster or slower than expected.\n\n"
                 "You can set budgets as a fixed ₱ amount or as a % of your income.",
           ),
-          const SizedBox(width: 8),
+          // GROUP 8: Ask Peso shortcut for budget help
+          IconButton(
+            icon: const Icon(Icons.smart_toy_outlined),
+            tooltip: 'Ask Peso',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const AIScreen(
+                  initialMessage:
+                      'Help me optimize my budgets and reduce overspending',
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -900,6 +916,40 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                               ),
                                           ],
                                         ),
+                                        // GROUP 8: "Ask Peso →" chip on over-budget cards
+                                        if (over)
+                                          Align(
+                                            alignment: Alignment.centerRight,
+                                            child: ActionChip(
+                                              label: const Text('Ask Peso →',
+                                                  style:
+                                                      TextStyle(fontSize: 11)),
+                                              avatar: const Icon(
+                                                  Icons.smart_toy_outlined,
+                                                  size: 14),
+                                              backgroundColor: Colors.red
+                                                  .withValues(alpha: 0.08),
+                                              side: BorderSide(
+                                                  color: Colors.red
+                                                      .withValues(alpha: 0.3)),
+                                              onPressed: () => Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) => AIScreen(
+                                                    initialMessage:
+                                                        'My ${b.category} budget is over — help me cut spending',
+                                                  ),
+                                                ),
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 0),
+                                              materialTapTargetSize:
+                                                  MaterialTapTargetSize
+                                                      .shrinkWrap,
+                                            ),
+                                          ),
                                         // Pace indicator
                                         Builder(builder: (ctx) {
                                           final now = DateTime.now();
@@ -933,6 +983,33 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                             ),
                                           );
                                         }),
+                                        // GROUP 4A: "View transactions →" link
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: TextButton(
+                                            onPressed: () => Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    TransactionsScreen(
+                                                        initialCategory:
+                                                            b.category),
+                                              ),
+                                            ),
+                                            style: TextButton.styleFrom(
+                                                foregroundColor:
+                                                    Theme.of(context)
+                                                        .colorScheme
+                                                        .primary,
+                                                padding: EdgeInsets.zero,
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap),
+                                            child: const Text(
+                                                'View transactions →',
+                                                style: TextStyle(fontSize: 11)),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),

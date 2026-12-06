@@ -14,6 +14,8 @@ import '../widgets/info_button.dart';
 import '../widgets/peso_screen_tip.dart';
 import '../widgets/peso_mascot.dart';
 import 'transactions_screen.dart';
+import 'debt_payoff_screen.dart';
+import 'ai_screen.dart';
 
 class DebtScreen extends StatefulWidget {
   /// 0 = I Owe, 1 = Owed to Me, 2 = Plans
@@ -690,6 +692,27 @@ class _DebtScreenState extends State<DebtScreen>
                             ],
                           ],
                         ),
+                        // GROUP 4C: Simulate payoff button (only for "I Owe" tab)
+                        if (!done && (d['type'] as String? ?? 'owe') == 'owe')
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => const DebtPayoffScreen()),
+                              ),
+                              icon: const Icon(Icons.calculate_outlined,
+                                  size: 14),
+                              label: const Text('Simulate payoff ↗',
+                                  style: TextStyle(fontSize: 11)),
+                              style: TextButton.styleFrom(
+                                  foregroundColor: Colors.deepPurple,
+                                  padding: EdgeInsets.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -2187,6 +2210,19 @@ class _DebtScreenState extends State<DebtScreen>
                 "• Tap 'Pay' to record partial or full payments\n"
                 "• The progress bar shows how much has been paid\n"
                 "• Payment Plans tab — track ShopeePayLater, GCash GLoan, HomeCredit, and any fixed monthly installment plan",
+          ),
+          // GROUP 8: Ask Peso for debt payoff help
+          IconButton(
+            icon: const Icon(Icons.smart_toy_outlined),
+            tooltip: 'Ask Peso about debt',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const AIScreen(
+                  initialMessage: 'Help me plan to pay off my debts faster',
+                ),
+              ),
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.credit_score_outlined),

@@ -4070,6 +4070,21 @@ class DBService {
     }
   }
 
+  /// Returns the total amount auto-saved to a goal via round-up savings.
+  static Future<double> getRoundUpTotalForGoal(int goalId) async {
+    final db = await getDB();
+    try {
+      final result = await db.rawQuery(
+        'SELECT COALESCE(SUM(round_up_amount), 0) as total FROM expenses '
+        'WHERE round_up_goal_id = ? AND deleted_at IS NULL',
+        [goalId],
+      );
+      return (result.first['total'] as num?)?.toDouble() ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
   /// Get monthly income change history, newest first
   static Future<List<Map<String, dynamic>>> getIncomeHistory(
       {int limit = 50}) async {
