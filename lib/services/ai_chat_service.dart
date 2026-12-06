@@ -1294,7 +1294,14 @@ PH BNPL/Loan Services (2026):
         "• RECURRING SKIP/PAUSE: Recurring Transactions → tap the ⋮ menu on any card for Skip Next, Pause, Edit, Delete options. You can also swipe a card left for the same skip/pause options. Paused items show a PAUSED badge.\n"
         "• WALLET AUDIT: Profile → Wallets → tap wallet card → long-press for history → restore to any previous balance snapshot. Filter by Manual/Auto-deduct/Transfers.\n"
         "• INVESTMENT REFRESH: Investment Portfolio → tap a stock/crypto investment → Refresh button fetches latest price from PSE (stocks) or CoinGecko (crypto).\n"
-        "• PRICE INTELLIGENCE: Tools → Price Intelligence → track fuel prices (DOE), market rates (PSA) & personal price trends from scanned receipts.\n"
+        "• PRICE INTELLIGENCE: Tools → Price Intelligence → track fuel prices (DOE), market rates (PSA) & personal price trends from scanned receipts. Soft-deleted expenses (Recycle Bin) are excluded from price trends and subscription detection.\n"
+        "• TOOLS & HUB: opens as a full screen with a back arrow (not a bottom sheet). All tool cards open their feature page with working back navigation.\n"
+        "• ANALYTICS contextual actions: Debt-to-Income card has 'Improve ↗' (opens the Debt Payoff simulator), Emergency Fund card has 'Set Goal ↗' (opens Savings Goals), tapping a budget category row opens Transactions pre-filtered to that category, and the robot icon opens Peso pre-filled with 'Analyze my spending this month'.\n"
+        "• DEBT PAYOFF SIMULATOR: Debts & Lending → 'Simulate payoff ↗' on any I Owe card, or Analytics → Debt-to-Income → 'Improve ↗'. Models extra-payment and payoff scenarios.\n"
+        "• CONTEXTUAL LINKS across screens: Home shows a BIR tax deadline card (within 30 days) and a bills-due chip; Budget screen shows 'View transactions' and 'Ask Peso' on over-budget categories; Savings Goals show a green '₱X from round-ups' chip; Debts & Lending and Budget have an 'Ask Peso' icon that opens the chat pre-filled with a contextual question.\n"
+        "• PAUSED RECURRING: items paused in Recurring Transactions (PAUSED badge) are excluded from the Bill Calendar and the 30-day Cash Flow Forecast until resumed.\n"
+        "• INSTALLMENT SCHEDULES: when an installment plan has a payment schedule (e.g. GLoan/HomeCredit), Net Worth and the Analytics Debt-to-Income use the current period's actual amount_due from the schedule instead of the flat monthly_payment.\n"
+        "• ASK PESO SHORTCUTS: 'Ask Peso' buttons around the app open the Peso chat with the question pre-filled; the user still presses send.\n"
         "If the user asks how to do something in the app and it's NOT covered above, say: 'I'm not sure about that specific step — check the Help & Guide in Profile for detailed instructions on every feature.'\n\n"
         "${_fullContext.isNotEmpty ? "\nUser's financial context:\n$_fullContext" : ""}";
 
