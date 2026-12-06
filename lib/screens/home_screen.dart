@@ -20,6 +20,7 @@ import '../services/ai_chat_service.dart';
 import '../services/behavioral_feedback_service.dart';
 import '../services/category_service.dart';
 import '../services/price_intelligence_service.dart';
+import '../services/tax_reminder_service.dart';
 import '../widgets/expense_tile.dart';
 import '../widgets/feature_tour.dart';
 import '../widgets/info_button.dart';
@@ -1152,13 +1153,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showQuickAccessHub(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => const _QuickAccessHub(),
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const _QuickAccessHubScreen()),
     );
   }
 
@@ -1631,8 +1628,25 @@ class _AnswerButton extends StatelessWidget {
 
 // ── QUICK ACCESS HUB ─────────────────────────────────────────────────────────
 
+/// Full-screen wrapper for _QuickAccessHub so back navigation works correctly.
+/// When the hub was a modal bottom sheet, Navigator.push from within it pushed
+/// onto the root navigator and pressing back dismissed the sheet instead of
+/// returning to the hub. As a full-screen route, back navigation is standard.
+class _QuickAccessHubScreen extends StatelessWidget {
+  const _QuickAccessHubScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tools & Hub')),
+      body: const _QuickAccessHub(fullScreen: true),
+    );
+  }
+}
+
 class _QuickAccessHub extends StatefulWidget {
-  const _QuickAccessHub();
+  const _QuickAccessHub({this.fullScreen = false});
+  final bool fullScreen;
   @override
   State<_QuickAccessHub> createState() => _QuickAccessHubState();
 }
@@ -1713,15 +1727,17 @@ class _QuickAccessHubState extends State<_QuickAccessHub> {
 
   String _searchQuery = '';
   final _searchCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
 
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
   void _go(Widget screen) {
-    Navigator.pop(context);
+    if (!widget.fullScreen) Navigator.pop(context);
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
@@ -2117,201 +2133,211 @@ class _QuickAccessHubState extends State<_QuickAccessHub> {
             .where((group) => group.$2.isNotEmpty)
             .toList();
 
+    // Build the content column (shared between full-screen and bottom-sheet)
+    Widget buildContent(ScrollController scrollCtrl) => Column(
+          children: [
+            // Handle and title only shown in bottom-sheet mode
+            if (!widget.fullScreen) ...[
+              const SizedBox(height: 10),
+              // Handle
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 14),
+              // Title
+              const Text("Tools & Hub",
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+            ],
+            // U10: Most Used shortcuts — only shown when search is empty and user has tapped items ≥2x
+            if (_searchQuery.isEmpty && _mostUsedTitles.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('MOST USED',
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.grey[500],
+                            letterSpacing: 0.8)),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (final title in _mostUsedTitles) ...[
+                          Expanded(
+                            child: Builder(builder: (ctx) {
+                              // Find the matching item across all groups
+                              (
+                                IconData,
+                                String,
+                                String,
+                                Color,
+                                VoidCallback
+                              )? match;
+                              for (final group in allItems) {
+                                try {
+                                  match = group.$2.firstWhere((item) =>
+                                      item.$2.toLowerCase() ==
+                                      title.toLowerCase());
+                                  break;
+                                } catch (_) {}
+                              }
+                              if (match == null) return const SizedBox.shrink();
+                              final item = match;
+                              return GestureDetector(
+                                onTap: () {
+                                  _recordTap(item.$2);
+                                  item.$5();
+                                },
+                                child: Container(
+                                  margin: const EdgeInsets.only(right: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 8, horizontal: 4),
+                                  decoration: BoxDecoration(
+                                    color: cs.surfaceContainerLow,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                        color:
+                                            cs.outline.withValues(alpha: 0.12)),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(item.$1,
+                                          color: cs.primary, size: 20),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        item.$2,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w500),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                ),
+              ),
+            ],
+            // Search bar
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (v) => setState(() => _searchQuery = v),
+                decoration: InputDecoration(
+                  hintText: "Search features…",
+                  hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
+                  prefixIcon:
+                      Icon(Icons.search, size: 20, color: Colors.grey[400]),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(Icons.close,
+                              size: 18, color: Colors.grey[400]),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: cs.surfaceContainerLow,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            // List
+            Expanded(
+              child: filtered.isEmpty
+                  ? Center(
+                      child: Text('No results for "$_searchQuery"',
+                          style:
+                              TextStyle(color: Colors.grey[400], fontSize: 13)))
+                  : ListView(
+                      controller: scrollCtrl,
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                      children: [
+                        for (final group in filtered) ...[
+                          // Category header
+                          Padding(
+                            padding: const EdgeInsets.only(top: 14, bottom: 8),
+                            child: Text(group.$1,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.grey[500],
+                                    letterSpacing: 0.8)),
+                          ),
+                          // Items
+                          Container(
+                            decoration: BoxDecoration(
+                              color: cs.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.05),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Column(
+                                children: [
+                                  for (int i = 0; i < group.$2.length; i++) ...[
+                                    _tile(group.$2[i], cs),
+                                    if (i < group.$2.length - 1)
+                                      Divider(
+                                          height: 1,
+                                          indent: 56,
+                                          endIndent: 0,
+                                          color: cs.outline
+                                              .withValues(alpha: 0.10)),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+            ),
+          ],
+        );
+
+    if (widget.fullScreen) {
+      return buildContent(_scrollCtrl);
+    }
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.6,
       minChildSize: 0.4,
       maxChildSize: 0.92,
-      builder: (_, scrollCtrl) => Column(
-        children: [
-          const SizedBox(height: 10),
-          // Handle
-          Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.grey[300],
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 14),
-          // Title
-          const Text("Tools & Hub",
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          // U10: Most Used shortcuts — only shown when search is empty and user has tapped items ≥2x
-          if (_searchQuery.isEmpty && _mostUsedTitles.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('MOST USED',
-                      style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.grey[500],
-                          letterSpacing: 0.8)),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      for (final title in _mostUsedTitles) ...[
-                        Expanded(
-                          child: Builder(builder: (ctx) {
-                            // Find the matching item across all groups
-                            (
-                              IconData,
-                              String,
-                              String,
-                              Color,
-                              VoidCallback
-                            )? match;
-                            for (final group in allItems) {
-                              try {
-                                match = group.$2.firstWhere((item) =>
-                                    item.$2.toLowerCase() ==
-                                    title.toLowerCase());
-                                break;
-                              } catch (_) {}
-                            }
-                            if (match == null) return const SizedBox.shrink();
-                            final item = match;
-                            return GestureDetector(
-                              onTap: () {
-                                _recordTap(item.$2);
-                                item.$5();
-                              },
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 6),
-                                padding: const EdgeInsets.symmetric(
-                                    vertical: 8, horizontal: 4),
-                                decoration: BoxDecoration(
-                                  color: cs.surfaceContainerLow,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                      color:
-                                          cs.outline.withValues(alpha: 0.12)),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(item.$1, color: cs.primary, size: 20),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      item.$2,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w500),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                ],
-              ),
-            ),
-          ],
-          // Search bar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (v) => setState(() => _searchQuery = v),
-              decoration: InputDecoration(
-                hintText: "Search features…",
-                hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
-                prefixIcon:
-                    Icon(Icons.search, size: 20, color: Colors.grey[400]),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: Icon(Icons.close,
-                            size: 18, color: Colors.grey[400]),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: cs.surfaceContainerLow,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          // List
-          Expanded(
-            child: filtered.isEmpty
-                ? Center(
-                    child: Text('No results for "$_searchQuery"',
-                        style:
-                            TextStyle(color: Colors.grey[400], fontSize: 13)))
-                : ListView(
-                    controller: scrollCtrl,
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                    children: [
-                      for (final group in filtered) ...[
-                        // Category header
-                        Padding(
-                          padding: const EdgeInsets.only(top: 14, bottom: 8),
-                          child: Text(group.$1,
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.grey[500],
-                                  letterSpacing: 0.8)),
-                        ),
-                        // Items
-                        Container(
-                          decoration: BoxDecoration(
-                            color: cs.surface,
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.05),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Column(
-                              children: [
-                                for (int i = 0; i < group.$2.length; i++) ...[
-                                  _tile(group.$2[i], cs),
-                                  if (i < group.$2.length - 1)
-                                    Divider(
-                                        height: 1,
-                                        indent: 56,
-                                        endIndent: 0,
-                                        color:
-                                            cs.outline.withValues(alpha: 0.10)),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-          ),
-        ],
-      ),
+      builder: (_, scrollCtrl) => buildContent(scrollCtrl),
     );
   }
 
@@ -5050,6 +5076,89 @@ class _DashboardState extends State<Dashboard> {
                   style: TextStyle(color: Colors.white60, fontSize: 12),
                 ),
               ],
+              // GROUP 4D: Visible "History ↗" tap target
+              if (hasBalances) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    GestureDetector(
+                      onTap: () async {
+                        if (_wallets.isEmpty) return;
+                        if (_wallets.length == 1) {
+                          final h = await DBService.getWalletHistory(
+                              _wallets.first['id'] as int);
+                          if (!context.mounted) return;
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.vertical(
+                                    top: Radius.circular(20))),
+                            builder: (_) => _buildWalletHistorySheet(
+                                context, _wallets.first, h),
+                          );
+                          return;
+                        }
+                        final picked =
+                            await showModalBottomSheet<Map<String, dynamic>>(
+                          context: context,
+                          shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(20))),
+                          builder: (ctx) => Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text("View balance history for:",
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15)),
+                                const SizedBox(height: 12),
+                                ..._wallets.map((w) => ListTile(
+                                      leading: Text(
+                                          w['icon'] as String? ?? '💵',
+                                          style: const TextStyle(fontSize: 22)),
+                                      title: Text(w['name'] as String),
+                                      subtitle: Text(CurrencyService.format(
+                                          (w['balance'] as num).toDouble())),
+                                      onTap: () => Navigator.pop(ctx, w),
+                                    )),
+                              ],
+                            ),
+                          ),
+                        );
+                        if (picked == null || !mounted) return;
+                        final h = await DBService.getWalletHistory(
+                            picked['id'] as int);
+                        if (!context.mounted) return;
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(20))),
+                          builder: (_) =>
+                              _buildWalletHistorySheet(context, picked, h),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text('History ↗',
+                            style:
+                                TextStyle(color: Colors.white70, fontSize: 10)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -5916,6 +6025,128 @@ class _DashboardState extends State<Dashboard> {
     if (result != null && result > 0) {
       await _logAllowance(result);
     }
+  }
+
+  /// GROUP 2A: Tax deadline urgent card — shown when a BIR deadline is within 30 days.
+  Widget _buildTaxDeadlineCard(BuildContext context) {
+    return FutureBuilder<String?>(
+      future: DBService.getSetting('taxpayer_type'),
+      builder: (ctx, snap) {
+        final taxpayerType = snap.data ?? 'non_vat';
+        final deadlines =
+            TaxReminderService.getUpcomingDeadlines(taxpayerType: taxpayerType);
+        final urgent =
+            deadlines.where((d) => (d['daysAway'] as int) <= 30).toList();
+        if (urgent.isEmpty) return const SizedBox.shrink();
+        final nearest = urgent.first;
+        final days = nearest['daysAway'] as int;
+        final name = nearest['name'] as String;
+        final cs = Theme.of(context).colorScheme;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: GestureDetector(
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const TaxScreen())),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: (days <= 7 ? Colors.red : Colors.orange)
+                    .withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                    color: (days <= 7 ? Colors.red : Colors.orange)
+                        .withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  const Text('📋', style: TextStyle(fontSize: 20)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'BIR deadline in $days day${days == 1 ? '' : 's'}',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: days <= 7 ? Colors.red : Colors.orange),
+                        ),
+                        Text(name,
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: cs.onSurface.withValues(alpha: 0.6))),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const TaxScreen())),
+                    style: TextButton.styleFrom(
+                        foregroundColor: days <= 7 ? Colors.red : Colors.orange,
+                        padding: EdgeInsets.zero),
+                    child: const Text('View', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// GROUP 2B: Recurring due today / overdue chip.
+  Widget _buildRecurringDueChip(BuildContext context) {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final dueItems = _allRecurring.where((r) {
+      final next = r['next_date'] as String?;
+      if (next == null) return false;
+      // Exclude indefinitely paused and time-paused items
+      final pausedUntil = r['paused_until'] as String?;
+      if (pausedUntil == '9999-12-31') return false;
+      if (pausedUntil != null) {
+        try {
+          if (DateTime.parse(pausedUntil).isAfter(DateTime.now())) return false;
+        } catch (_) {}
+      }
+      return next.compareTo(today) <= 0;
+    }).toList();
+    if (dueItems.isEmpty) return const SizedBox.shrink();
+    final count = dueItems.length;
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GestureDetector(
+        onTap: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const LogDueBillsScreen())),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.orange.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            children: [
+              const Text('⏰', style: TextStyle(fontSize: 18)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '$count bill${count == 1 ? '' : 's'} due',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: cs.onSurface),
+                ),
+              ),
+              Icon(Icons.chevron_right,
+                  size: 16, color: cs.onSurface.withValues(alpha: 0.4)),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   /// FEAT-002: Price Intelligence Alert Card
@@ -6884,6 +7115,12 @@ class _DashboardState extends State<Dashboard> {
 
               // Wallet balances summary — only shown in income/wallet mode
               if (_incomeWalletMode) _buildWalletSummaryCard(context),
+
+              // ── CONTEXTUAL ALERT CARDS ────────────────────────────────────
+              // GROUP 2A: Tax deadline urgent card
+              _buildTaxDeadlineCard(context),
+              // GROUP 2B: Recurring due today/this week
+              _buildRecurringDueChip(context),
 
               // ── FEATURE PORTALS (QUICK ACCESS) ────────────────────────────
               // Section: Quick Actions
