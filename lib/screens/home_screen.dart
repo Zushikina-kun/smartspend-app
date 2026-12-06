@@ -6100,6 +6100,8 @@ class _DashboardState extends State<Dashboard> {
   Widget _buildRecurringDueChip(BuildContext context) {
     final today = DateTime.now().toIso8601String().substring(0, 10);
     final dueItems = _allRecurring.where((r) {
+      // Expenses only — income recurring items are not "bills"
+      if ((r['is_expense'] as int? ?? 1) != 1) return false;
       final next = r['next_date'] as String?;
       if (next == null) return false;
       // Exclude indefinitely paused and time-paused items
