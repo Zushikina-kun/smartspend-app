@@ -26,14 +26,17 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
 
 ---
 
-## What's New in v3.5.10
+## What's New in v3.5.12
 
-- ⚠️ **Backdate warning** — inline note when an expense date affects the current month's budget
-- 📊 **Configurable comparison baseline** — Analytics category breakdown now supports Last Month, 3-Month Average, or Same Month Last Year
-- 🤝 **Paluwagan per-member amounts** — variable contribution amounts per member with per-round payout tracking
-- 🤖 **AI context gate** — send button and voice input are disabled until context fully loads, eliminating stale first responses
+- 🧭 **Tools & Hub full-screen route** — back navigation now works correctly from the hub
+- 📊 **Analytics contextual action buttons** — debt payoff, budget filter, and emergency fund goal one tap away
+- 🔗 **Cross-screen contextual navigation** — tax deadline card, recurring due chip, Budget "View transactions"/"Ask Peso", SavingsGoals round-up chip, Debt "Simulate payoff", and Wallet "History" all jump to their destination
+- 📅 **Paused recurring excluded** from Bill Calendar and Cash Flow Forecast
+- 💰 **Net Worth & DTI installment schedule amounts** — liabilities and debt-to-income now use pending installment schedule rows
+- 🗑️ **Price Intelligence soft-delete guard** — deleted expenses no longer skew prices or recurring detection
+- 🐛 **Review-loop fixes** — bills-due chip excludes income, initialCategory filtering, round-up chip caching, goal reminder once per month
 
-*Also shipped in v3.5.9: 13 Next Sprint features (recurring skip/pause, YoY analytics, goal targets, price alerts, debt history, expense splits, budget periods, investment price refresh) + 14 consistency bug fixes.*
+*Also shipped in v3.5.11: installment rebates with early-payoff calculator (Rule of 78s), recurring ⋮ context menu, Price Intelligence in Tools & Hub, Peso prompt covering 7 more features, and feature interconnections (price alert nav, debt payment expense link, tax filing expense offer, goal notifications).*
 
 **Final Defense Date:** November 20, 2026 at 11:00 AM *(completed)*
 

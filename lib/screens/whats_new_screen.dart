@@ -7,8 +7,8 @@ import '../widgets/peso_mascot.dart';
 class WhatsNewScreen extends StatelessWidget {
   const WhatsNewScreen({super.key});
 
-  static const _version = '3.3.8';
-  static const _prefKey = 'whats_new_seen_3_3_8';
+  static const _version = '3.5.12';
+  static const _prefKey = 'whats_new_seen_3_5_12';
 
   static Future<bool> shouldShow() async {
     final prefs = await SharedPreferences.getInstance();
@@ -22,34 +22,44 @@ class WhatsNewScreen extends StatelessWidget {
 
   static const _features = [
     (
-      '🔄',
-      'In-App Auto-Update (v3.3.2)',
-      'SmartSpend now detects new releases automatically. Tap Update to download the APK directly with a progress bar — no browser needed. Android installer opens when done.',
-    ),
-    (
-      '📅',
-      'Payday-cycle budgeting (v3.3.0)',
-      'Budgets now reset on your actual payday cycle. If you receive salary on the 15th and 30th (bi-monthly), your budget period starts on the 15th — not the 1st. Budget screen, FHS score, home alerts, and the add-expense bar all use your real pay cycle.',
+      '🧭',
+      'Tools & Hub Full-Screen Route (v3.5.12)',
+      'The Tools & Hub now opens as a full-screen page, so the back button actually takes you back instead of trapping you inside a nested panel.',
     ),
     (
       '📊',
-      'Quick Stats — This Month at a Glance (v3.3.0)',
-      'A new home screen card shows your monthly snapshot instantly: total spent, average per day, top spending category, and days logged this month.',
+      'Analytics Contextual Action Buttons (v3.5.12)',
+      'Analytics cards now offer one-tap actions: simulate a debt payoff, filter the related budget, or start an emergency fund goal — no more hunting through menus.',
     ),
     (
-      '🔥',
-      'Logging streak badge (v3.3.0)',
-      'Log expenses every day and build a streak! The home screen now shows your consecutive daily logging streak.',
+      '🔗',
+      'Cross-Screen Contextual Navigation (v3.5.12)',
+      'Everything is interconnected: the tax deadline card jumps to its filing action, the recurring due chip opens the due item, budget cards offer "View transactions" and "Ask Peso", the savings goal round-up chip shows round-up contributions, debt cards offer "Simulate payoff", and wallet cards link to their full history.',
     ),
     (
-      '🏷️',
-      'Home screen section headers (v3.3.0)',
-      'The home screen now has clear section labels — YOUR FINANCES, QUICK ACTIONS, GOALS & TRACKING — so you always know what each area is for.',
+      '📅',
+      'Paused Recurring Excluded from Calendars (v3.5.12)',
+      'Paused recurring rules no longer appear in the Bill Calendar or Cash Flow Forecast, so projections match reality.',
     ),
     (
-      '🌐',
-      'OpenRouter AI Gateway (v3.2.5)',
-      'SmartSpend now uses openrouter/free — auto-routes to the best available free AI model (Nemotron 550B, Gemma 4, etc.) with a 10-provider fallback chain for 24/7 reliability.',
+      '💰',
+      'Net Worth & DTI Installment Schedule Amounts (v3.5.12)',
+      'Net worth liabilities and the debt-to-income ratio now use pending installment schedule amounts when a plan has a variable payment schedule.',
+    ),
+    (
+      '🗑️',
+      'Price Intelligence Soft-Delete Guard (v3.5.12)',
+      'Deleted (recycle-bin) expenses are excluded from price intelligence aggregation and recurring detection.',
+    ),
+    (
+      '🤝',
+      'Installment Rebates & Early Payoff (v3.5.11)',
+      'Record rebates on installment plans and use the early-payoff calculator (Rule of 78s) to see interest savings before paying off a plan.',
+    ),
+    (
+      '⚙️',
+      'Peso Knows the New Features (v3.5.12)',
+      'The Peso system prompt documents all 8 ux-synergy feature groups, so asking Peso can now route you to them.',
     ),
   ];
 
@@ -194,9 +204,3 @@ class WhatsNewScreen extends StatelessWidget {
     );
   }
 }
-
-
-
-
-
-

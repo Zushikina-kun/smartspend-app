@@ -2,6 +2,40 @@
 
 All notable changes to SmartSpend are documented here.
 
+## [3.5.12] - 2026-12-07
+
+### Added
+- **Tools & Hub full-screen route**: the Tools & Hub screen is now a full-screen route with working back navigation (was a nested panel where back did not work).
+- **Analytics contextual action buttons**: Analytics cards now offer contextual actions — debt payoff, budget filter, and emergency fund goal — jumping straight to the relevant tool.
+- **Cross-screen contextual navigation**: the app is now interconnected end to end:
+  - Tax deadline card navigates to its filing action.
+  - Recurring "due" chip jumps to the due item.
+  - Budget cards offer "View transactions" (filtered list) and "Ask Peso" actions.
+  - Savings goals' round-up chip opens the goal's round-up contributions.
+  - Debt cards offer a "Simulate payoff" action.
+  - Wallet cards link to their full history.
+- **Peso system prompt updated** to document the 8 ux-synergy feature groups so the assistant can route users to them.
+### Fixed
+- **Paused recurring items excluded** from the Bill Calendar and Cash Flow Forecast (paused rules no longer generate phantom due dates).
+- **Net Worth & DTI use installment schedule amounts**: net worth liabilities and analytics DTI now sum pending installment schedule rows when a payment schedule is available, instead of relying only on `monthly_payment`.
+- **Price Intelligence soft-delete guard**: soft-deleted expenses are excluded from price intelligence aggregation and recurring detection.
+- **Bills-due chip excludes income recurring items** (review issue 1).
+- **Net worth installment liability sums pending schedule rows** (review issue 2).
+- **initialCategory no longer resets to "All"** for empty categories and is applied before `_load` so the list is actually filtered (review issue 3).
+- **Round-up chip cached per goal** instead of re-queried on every rebuild (review issue 4).
+- **Goal reminder scheduled once per goal per month** (integration-fixes issue 1).
+## [3.5.11] - 2026-12-06
+
+### Added
+- **Price Intelligence added to Tools & Hub** (was unreachable from the hub).
+- **Interconnected features**: price alert navigation, debt payment expense link, tax filing expense offer, and goal notifications wired.
+- **Installment plan rebate tracking**: record rebates with an early-payoff calculator using Rule of 78s interest savings.
+- **Recurring card context menu**: skip/pause now visible without the swipe gesture (⋮ menu).
+- **Peso system prompt** updated with 7 missing features (recycle bin, debt history, tax filing, budget periods, recurring skip/pause, wallet audit, investment refresh).
+### Fixed
+- Rebate insert schema (column names, schedule_id, created_at), expense link filters to the actual expense, goal notification wiring, and recurring menu prompt copy from the integration-fixes review loop (commits 4199b4b, 15488f3, 8dea427, 2a51b9c).
+- Goal notification shortfall guard — reminder skipped when this month's contributions already meet the target.
+
 ## [3.5.10] - 2026-11-29
 
 ### Added
