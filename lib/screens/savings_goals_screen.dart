@@ -99,11 +99,19 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
       final contributed = _monthlyContributions[goal['id']] ?? 0.0;
       final shortfall = target - contributed;
       if (shortfall <= 0) return;
+      // Month-guard: schedule at most once per goal per calendar month, no
+      // matter how many times _load() runs (screen revisits, event reloads).
+      final now = DateTime.now();
+      final monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+      final guardKey = 'goal_reminder_sent_${goal['id']}_$monthKey';
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(guardKey) == true) return;
       await NotificationService.scheduleGoalReminder(
         goalId: goal['id'] as int,
         goalName: goal['name'] as String,
         shortfall: shortfall,
       );
+      await prefs.setBool(guardKey, true);
     } catch (_) {}
   }
 
