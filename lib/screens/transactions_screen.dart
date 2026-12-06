@@ -161,6 +161,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     // would otherwise overwrite this value after the first frame).
     if (widget.initialCategory != null) {
       _selectedCategory = widget.initialCategory!;
+      // Make sure the contextual category is in the dropdown even when it
+      // has no live expense rows (empty budget category), so the filter
+      // chip renders instead of resetting to 'All'.
+      if (!_categories.contains(_selectedCategory)) {
+        _categories = [..._categories, _selectedCategory];
+      }
     } else {
       _restoreFilter();
     }
@@ -249,7 +255,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       _deletedExpenses = deleted;
       _splitsCache = splitsCache;
       _categories = ['All', ...allCats, ...orphanCats];
-      if (!_categories.contains(_selectedCategory)) _selectedCategory = 'All';
+      // Keep the contextual category selectable even when it has no live
+      // expenses (a budget the user hasn't spent in yet); only auto-reset
+      // for the regular, non-contextual path.
+      if (widget.initialCategory != null &&
+          !_categories.contains(widget.initialCategory)) {
+        _categories.add(widget.initialCategory!);
+      }
+      if (widget.initialCategory == null &&
+          !_categories.contains(_selectedCategory)) {
+        _selectedCategory = 'All';
+      }
       _recentAiExpenses = recentAi;
       _loading = false;
       _applyFilter();
