@@ -25,7 +25,18 @@ class ForecastService {
     );
 
     // Get recurring transactions
-    final recurring = await DBService.getRecurring();
+    final allRecurring = await DBService.getRecurring();
+    // Exclude paused recurring items from the forecast
+    final recurring = allRecurring.where((r) {
+      final pausedUntil = r['paused_until'] as String?;
+      if (pausedUntil == null) return true;
+      if (pausedUntil == '9999-12-31') return false;
+      try {
+        return !DateTime.parse(pausedUntil).isAfter(now);
+      } catch (_) {
+        return true;
+      }
+    }).toList();
 
     // Generate 30-day projection
     final dailyBalances = <Map<String, dynamic>>[];
@@ -128,7 +139,8 @@ class ForecastService {
   }
 
   /// Calculates average daily spending per category
-  static Map<String, double> _calculateCategoryAverages(List<Expense> expenses) {
+  static Map<String, double> _calculateCategoryAverages(
+      List<Expense> expenses) {
     final categoryTotals = <String, double>{};
     final categoryCounts = <String, int>{};
 
@@ -141,7 +153,8 @@ class ForecastService {
 
     final categoryAverages = <String, double>{};
     for (final category in categoryTotals.keys) {
-      categoryAverages[category] = categoryTotals[category]! / max(1, categoryCounts[category]!);
+      categoryAverages[category] =
+          categoryTotals[category]! / max(1, categoryCounts[category]!);
     }
 
     return categoryAverages;
@@ -176,7 +189,8 @@ class ForecastService {
       return {'level': 'Low', 'score': 0.0};
     }
 
-    final mean = amounts.fold<double>(0.0, (sum, a) => sum + a) / amounts.length;
+    final mean =
+        amounts.fold<double>(0.0, (sum, a) => sum + a) / amounts.length;
     final variance = amounts.fold<double>(
           0.0,
           (sum, a) => sum + pow(a - mean, 2),
@@ -225,8 +239,9 @@ class ForecastService {
 
       // Significant changes or negative balance
       if (change.abs() > 100 || balance < 0 || events.isNotEmpty) {
-        final eventDescriptions = events.map((e) => e['title'] as String).toList();
-        
+        final eventDescriptions =
+            events.map((e) => e['title'] as String).toList();
+
         String reason;
         if (balance < 0) {
           reason = 'Balance goes negative';

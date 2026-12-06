@@ -43,7 +43,19 @@ class _BillCalendarScreenState extends State<BillCalendarScreen> {
   }
 
   Future<void> _load() async {
-    final recurring = await DBService.getRecurring();
+    final allRecurring = await DBService.getRecurring();
+    // Exclude paused recurring items from the calendar
+    final now = DateTime.now();
+    final recurring = allRecurring.where((r) {
+      final pausedUntil = r['paused_until'] as String?;
+      if (pausedUntil == null) return true;
+      if (pausedUntil == '9999-12-31') return false; // indefinitely paused
+      try {
+        return !DateTime.parse(pausedUntil).isAfter(now);
+      } catch (_) {
+        return true;
+      }
+    }).toList();
     final debts = await DBService.getDebts();
     final goals = await DBService.getGoals();
     List<Map<String, dynamic>> installments = [];
