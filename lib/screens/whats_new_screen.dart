@@ -7,8 +7,8 @@ import '../widgets/peso_mascot.dart';
 class WhatsNewScreen extends StatelessWidget {
   const WhatsNewScreen({super.key});
 
-  static const _version = '3.5.12';
-  static const _prefKey = 'whats_new_seen_3_5_12';
+  static const _version = '3.5.13';
+  static const _prefKey = 'whats_new_seen_3_5_13';
 
   static Future<bool> shouldShow() async {
     final prefs = await SharedPreferences.getInstance();
@@ -22,14 +22,24 @@ class WhatsNewScreen extends StatelessWidget {
 
   static const _features = [
     (
+      '🧹',
+      'Code Quality & Polish (v3.5.13)',
+      'This update is a behind-the-scenes cleanup: a shared paused-filter helper replaces duplicated recurring filtering logic, and price intelligence no longer relies on ad-hoc sentinel values.',
+    ),
+    (
+      '💰',
+      'Round-Ups Count in Goal Progress (v3.5.13)',
+      'Round-up contributions now count toward goal progress, shortfall, and the monthly reminder check — goals funded by round-ups are no longer flagged as behind schedule.',
+    ),
+    (
+      '⚡',
+      'Memoized Database Queries (v3.5.13)',
+      'Screens that queried the database on every rebuild now memoize their queries, cutting redundant database load and keeping scrolling smooth.',
+    ),
+    (
       '🧭',
       'Tools & Hub Full-Screen Route (v3.5.12)',
       'The Tools & Hub now opens as a full-screen page, so the back button actually takes you back instead of trapping you inside a nested panel.',
-    ),
-    (
-      '📊',
-      'Analytics Contextual Action Buttons (v3.5.12)',
-      'Analytics cards now offer one-tap actions: simulate a debt payoff, filter the related budget, or start an emergency fund goal — no more hunting through menus.',
     ),
     (
       '🔗',
@@ -40,26 +50,6 @@ class WhatsNewScreen extends StatelessWidget {
       '📅',
       'Paused Recurring Excluded from Calendars (v3.5.12)',
       'Paused recurring rules no longer appear in the Bill Calendar or Cash Flow Forecast, so projections match reality.',
-    ),
-    (
-      '💰',
-      'Net Worth & DTI Installment Schedule Amounts (v3.5.12)',
-      'Net worth liabilities and the debt-to-income ratio now use pending installment schedule amounts when a plan has a variable payment schedule.',
-    ),
-    (
-      '🗑️',
-      'Price Intelligence Soft-Delete Guard (v3.5.12)',
-      'Deleted (recycle-bin) expenses are excluded from price intelligence aggregation and recurring detection.',
-    ),
-    (
-      '🤝',
-      'Installment Rebates & Early Payoff (v3.5.11)',
-      'Record rebates on installment plans and use the early-payoff calculator (Rule of 78s) to see interest savings before paying off a plan.',
-    ),
-    (
-      '⚙️',
-      'Peso Knows the New Features (v3.5.12)',
-      'The Peso system prompt documents all 8 ux-synergy feature groups, so asking Peso can now route you to them.',
     ),
   ];
 

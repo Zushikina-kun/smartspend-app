@@ -2,6 +2,13 @@
 
 All notable changes to SmartSpend are documented here.
 
+## [3.5.13] - 2026-12-07
+
+### Fixed (code quality / polish)
+- **Deduplicated paused-filter helper**: recurring "paused" filtering logic shared across screens now lives in one helper instead of being duplicated per screen.
+- **Price Intelligence sentinel cleanup**: price intelligence status checks no longer rely on ad-hoc sentinel values; cleanup applied consistently across aggregation and detection paths.
+- **Round-ups counted in goal progress**: round-up contributions are now included in goal progress, shortfall calculations, and the monthly reminder guard, so goals that are on track via round-ups are no longer flagged behind schedule.
+- **Memoized FutureBuilder DB queries**: FutureBuilder queries that hit the database on every rebuild are now memoized, eliminating redundant query load on screen rebuilds.
 ## [3.5.12] - 2026-12-07
 
 ### Added

@@ -26,17 +26,11 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
 
 ---
 
-## What's New in v3.5.12
+## What's New in v3.5.13
 
-- 🧭 **Tools & Hub full-screen route** — back navigation now works correctly from the hub
-- 📊 **Analytics contextual action buttons** — debt payoff, budget filter, and emergency fund goal one tap away
-- 🔗 **Cross-screen contextual navigation** — tax deadline card, recurring due chip, Budget "View transactions"/"Ask Peso", SavingsGoals round-up chip, Debt "Simulate payoff", and Wallet "History" all jump to their destination
-- 📅 **Paused recurring excluded** from Bill Calendar and Cash Flow Forecast
-- 💰 **Net Worth & DTI installment schedule amounts** — liabilities and debt-to-income now use pending installment schedule rows
-- 🗑️ **Price Intelligence soft-delete guard** — deleted expenses no longer skew prices or recurring detection
-- 🐛 **Review-loop fixes** — bills-due chip excludes income, initialCategory filtering, round-up chip caching, goal reminder once per month
+- 🧹 **Code quality & polish** — deduplicated paused-filter helper, price-intelligence sentinel cleanup, round-ups counted in goal progress/shortfall/reminder guard, and memoized FutureBuilder DB queries
 
-*Also shipped in v3.5.11: installment rebates with early-payoff calculator (Rule of 78s), recurring ⋮ context menu, Price Intelligence in Tools & Hub, Peso prompt covering 7 more features, and feature interconnections (price alert nav, debt payment expense link, tax filing expense offer, goal notifications).*
+*Also shipped in v3.5.12: Tools & Hub full-screen route, analytics contextual action buttons, cross-screen contextual navigation, paused recurring excluded from calendars, net worth & DTI installment schedule amounts, price-intelligence soft-delete guard, and review-loop fixes.*
 
 **Final Defense Date:** November 20, 2026 at 11:00 AM *(completed)*
 
