@@ -3365,6 +3365,27 @@ class DBService {
     return rows.isEmpty ? null : rows.first;
   }
 
+  /// Returns the exact remaining balance for a plan by summing
+  /// (amount_due - credit_applied - amount_paid) over pending/partial
+  /// schedule rows. Returns null when the plan has no pending rows.
+  static Future<double?> getRemainingScheduleBalance(int planId) async {
+    final db = await getDB();
+    final rows = await db.query(
+      'installment_schedule',
+      where: "plan_id = ? AND status IN ('pending', 'partial')",
+      whereArgs: [planId],
+    );
+    if (rows.isEmpty) return null;
+    double total = 0;
+    for (final r in rows) {
+      final due = (r['amount_due'] as num? ?? 0).toDouble();
+      final credit = (r['credit_applied'] as num? ?? 0).toDouble();
+      final paid = (r['amount_paid'] as num? ?? 0).toDouble();
+      total += (due - credit - paid).clamp(0.0, due);
+    }
+    return total;
+  }
+
   /// Record a payment against a schedule period.
   ///
   /// - Inserts into `installment_payments`.
