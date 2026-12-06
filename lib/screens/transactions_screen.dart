@@ -155,13 +155,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   void initState() {
     super.initState();
     PesoContextService.setScreen('transactions');
-    _restoreFilter();
-    // Apply initialCategory after filter restore (overrides saved filter)
+    // Contextual navigation: pre-select this category filter. Set
+    // synchronously BEFORE _load() so the initial list is already filtered,
+    // and skip the saved-filter restore for the category (which is async and
+    // would otherwise overwrite this value after the first frame).
     if (widget.initialCategory != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted)
-          setState(() => _selectedCategory = widget.initialCategory!);
-      });
+      _selectedCategory = widget.initialCategory!;
+    } else {
+      _restoreFilter();
     }
     _load();
     // Re-sort and reload whenever an expense is added, updated, or deleted
@@ -179,7 +180,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Future<void> _restoreFilter() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final cat = prefs.getString('txn_filter_category') ?? 'All';
+      final cat = widget.initialCategory ??
+          (prefs.getString('txn_filter_category') ?? 'All');
       final period = prefs.getString('txn_filter_period') ?? 'all';
       final sortIdx = prefs.getInt('txn_sort_key') ?? 0;
       final groupIdx = prefs.getInt('txn_group_key') ?? 0;
