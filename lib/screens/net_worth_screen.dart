@@ -85,12 +85,28 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
 
     // Include installment plan remaining balances as liabilities
     final plans = await DBService.getInstallmentPlans();
-    final installmentLiabilities = plans.fold<double>(0, (s, p) {
+    // GROUP 6: Use current-period amount_due from schedule when available
+    double installmentLiabilities = 0;
+    for (final p in plans) {
       final total = (p['months_total'] as num? ?? 0).toDouble();
       final paid = (p['months_paid'] as num? ?? 0).toDouble();
-      final monthly = (p['monthly_payment'] as num? ?? 0).toDouble();
-      return s + ((total - paid) * monthly);
-    });
+      final remaining = total - paid;
+      if (remaining <= 0) continue;
+      double monthlyAmt = (p['monthly_payment'] as num? ?? 0).toDouble();
+      // If a payment schedule exists, use the pending period's amount_due
+      final schedJson = p['payment_schedule_json'] as String?;
+      if (schedJson != null && schedJson.isNotEmpty) {
+        try {
+          final pendingPeriod =
+              await DBService.getPendingPeriod(p['id'] as int);
+          if (pendingPeriod != null) {
+            monthlyAmt =
+                (pendingPeriod['amount_due'] as num? ?? monthlyAmt).toDouble();
+          }
+        } catch (_) {}
+      }
+      installmentLiabilities += remaining * monthlyAmt;
+    }
 
     final totalLiabilities =
         debtsOwed + manualLiabilityTotal + installmentLiabilities;
