@@ -28,6 +28,12 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
   StreamSubscription<AppEvent>? _eventSub;
   // G-2: monthly contributions per goal (goal_id -> total this month)
   Map<int, double> _monthlyContributions = {};
+  // GROUP 4B: cached round-up totals so rebuilds don't re-query the DB
+  final Map<int, Future<double>> _roundUpFutures = {};
+
+  /// Round-up total for a goal, computed once per goal per _load cycle.
+  Future<double> _roundUpTotalFor(int goalId) => _roundUpFutures.putIfAbsent(
+      goalId, () => DBService.getRoundUpTotalForGoal(goalId));
 
   @override
   void initState() {
@@ -47,6 +53,8 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
   }
 
   Future<void> _load() async {
+    // New load cycle: round-up totals must be re-fetched
+    _roundUpFutures.clear();
     final goals = await DBService.getGoals();
 
     // G-2: compute this-month contributions per goal
@@ -1441,8 +1449,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                                     ),
                                   // GROUP 4B: Round-up contributions chip
                                   FutureBuilder<double>(
-                                    future: DBService.getRoundUpTotalForGoal(
-                                        g['id'] as int),
+                                    future: _roundUpTotalFor(g['id'] as int),
                                     builder: (ctx, snap) {
                                       final roundUp = snap.data ?? 0.0;
                                       if (roundUp <= 0)
