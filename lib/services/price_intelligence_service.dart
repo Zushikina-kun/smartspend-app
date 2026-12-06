@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class PriceIntelligenceService {
   /// Add a price record from a receipt scan.
   /// GROUP 7: Skips recording if the linked expense has been soft-deleted.
-  static Future<int> addPriceFromReceipt({
+  static Future<void> addPriceFromReceipt({
     required String productName,
     String? storeName,
     required double price,
@@ -19,7 +19,7 @@ class PriceIntelligenceService {
       try {
         final rows = await db.query('expenses',
             where: 'id = ? AND deleted_at IS NULL', whereArgs: [expenseId]);
-        if (rows.isEmpty) return -1;
+        if (rows.isEmpty) return;
       } catch (_) {}
     }
     final priceData = PriceData(
@@ -32,7 +32,7 @@ class PriceIntelligenceService {
       createdAt: DateTime.now(),
     );
 
-    return await db.insert('prices', priceData.toMap());
+    await db.insert('prices', priceData.toMap());
   }
 
   /// Find price comparisons for a product across different stores

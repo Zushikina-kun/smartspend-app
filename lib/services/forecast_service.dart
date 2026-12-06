@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'db_service.dart';
+import 'recurring_status.dart';
 import '../models/expense.dart';
 
 class ForecastService {
@@ -27,16 +28,10 @@ class ForecastService {
     // Get recurring transactions
     final allRecurring = await DBService.getRecurring();
     // Exclude paused recurring items from the forecast
-    final recurring = allRecurring.where((r) {
-      final pausedUntil = r['paused_until'] as String?;
-      if (pausedUntil == null) return true;
-      if (pausedUntil == '9999-12-31') return false;
-      try {
-        return !DateTime.parse(pausedUntil).isAfter(now);
-      } catch (_) {
-        return true;
-      }
-    }).toList();
+    final recurring = allRecurring
+        .where(
+            (r) => !isRecurringPaused(r['paused_until'] as String?, now: now))
+        .toList();
 
     // Generate 30-day projection
     final dailyBalances = <Map<String, dynamic>>[];

@@ -27,6 +27,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
   List<Budget> _budgets = [];
   Map<String, double> _spent = {};
   Map<String, double> _rolloverCredits = {};
+  // Memoized per-category rollover toggle (re-query guard).
+  Map<String, bool> _rolloverEnabled = {};
   bool _loading = true;
   double _monthlyIncome = 0;
   List<String> _categories = CategoryService.builtIn;
@@ -139,15 +141,21 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
     // Load rollover credits for all budgets
     final rolloverCredits = <String, double>{};
+    final rolloverEnabled = <String, bool>{};
     for (final b in budgets) {
       final credit = await DBService.getBudgetRolloverCredit(b.category);
       if (credit > 0) rolloverCredits[b.category] = credit;
+      // Re-query guard: memoize the per-category rollover toggle so the
+      // list doesn't re-run the lookup on every rebuild.
+      rolloverEnabled[b.category] =
+          await DBService.getBudgetRollover(b.category);
     }
 
     setState(() {
       _budgets = budgets;
       _spent = spent;
       _rolloverCredits = rolloverCredits;
+      _rolloverEnabled = rolloverEnabled;
       _monthlyIncome = income;
       _categories = cats;
       _suggestedAmounts = suggestions;
@@ -732,66 +740,66 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                               tooltip: "Edit budget",
                                             ),
                                             const SizedBox(width: 8),
-                                            // Rollover toggle
-                                            FutureBuilder<bool>(
-                                              future:
-                                                  DBService.getBudgetRollover(
-                                                      b.category),
-                                              builder: (_, snap) {
-                                                final enabled =
-                                                    snap.data ?? false;
-                                                return Tooltip(
-                                                  message: enabled
-                                                      ? "Rollover ON — underspend carries to next month"
-                                                      : "Rollover OFF — tap to enable",
-                                                  child: GestureDetector(
-                                                    onTap: () async {
-                                                      await DBService
-                                                          .setBudgetRollover(
-                                                              b.category,
-                                                              !enabled);
-                                                      setState(() {});
-                                                    },
-                                                    child: Container(
-                                                      padding: const EdgeInsets
-                                                          .symmetric(
-                                                          horizontal: 6,
-                                                          vertical: 2),
-                                                      decoration: BoxDecoration(
-                                                        color: enabled
-                                                            ? Colors.green
-                                                                .withValues(
-                                                                    alpha: 0.12)
-                                                            : Colors.grey
-                                                                .withValues(
-                                                                    alpha: 0.1),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8),
-                                                        border: Border.all(
-                                                            color: enabled
-                                                                ? Colors.green
-                                                                    .withValues(
-                                                                        alpha:
-                                                                            0.4)
-                                                                : Colors.grey
-                                                                    .withValues(
-                                                                        alpha:
-                                                                            0.3)),
-                                                      ),
-                                                      child: Text(
-                                                        "↪",
-                                                        style: TextStyle(
-                                                            fontSize: 13,
-                                                            color: enabled
-                                                                ? Colors.green
-                                                                : Colors.grey),
-                                                      ),
+                                            // Rollover toggle (state is
+                                            // memoized in _loadData)
+                                            Builder(builder: (_) {
+                                              final enabled = _rolloverEnabled[
+                                                      b.category] ??
+                                                  false;
+                                              return Tooltip(
+                                                message: enabled
+                                                    ? "Rollover ON — underspend carries to next month"
+                                                    : "Rollover OFF — tap to enable",
+                                                child: GestureDetector(
+                                                  onTap: () async {
+                                                    await DBService
+                                                        .setBudgetRollover(
+                                                            b.category,
+                                                            !enabled);
+                                                    setState(() {
+                                                      _rolloverEnabled[b
+                                                          .category] = !enabled;
+                                                    });
+                                                  },
+                                                  child: Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: enabled
+                                                          ? Colors.green
+                                                              .withValues(
+                                                                  alpha: 0.12)
+                                                          : Colors.grey
+                                                              .withValues(
+                                                                  alpha: 0.1),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              8),
+                                                      border: Border.all(
+                                                          color: enabled
+                                                              ? Colors.green
+                                                                  .withValues(
+                                                                      alpha:
+                                                                          0.4)
+                                                              : Colors.grey
+                                                                  .withValues(
+                                                                      alpha:
+                                                                          0.3)),
+                                                    ),
+                                                    child: Text(
+                                                      "↪",
+                                                      style: TextStyle(
+                                                          fontSize: 13,
+                                                          color: enabled
+                                                              ? Colors.green
+                                                              : Colors.grey),
                                                     ),
                                                   ),
-                                                );
-                                              },
-                                            ),
+                                                ),
+                                              );
+                                            }),
                                             const SizedBox(width: 8),
                                             IconButton(
                                               icon: const Icon(

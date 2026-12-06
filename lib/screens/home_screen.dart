@@ -21,6 +21,7 @@ import '../services/behavioral_feedback_service.dart';
 import '../services/category_service.dart';
 import '../services/price_intelligence_service.dart';
 import '../services/tax_reminder_service.dart';
+import '../services/recurring_status.dart';
 import '../widgets/expense_tile.dart';
 import '../widgets/feature_tour.dart';
 import '../widgets/info_button.dart';
@@ -2585,6 +2586,22 @@ class _DashboardState extends State<Dashboard> {
   // FEAT-002: Price intelligence alerts
   List<Map<String, dynamic>> _priceAlerts = [];
 
+  // Re-query guard: memoized futures assigned once per _loadData cycle so
+  // FutureBuilders on the build path don't re-run queries on every rebuild.
+  // Defaults only satisfy the type system — _loadData assigns real futures
+  // synchronously from initState, before the first build.
+  Future<String?> _taxpayerTypeFuture = Future.value();
+  Future<int> _streakFuture = Future.value(0);
+  Future<int> _scoreTrendFuture = Future.value(0);
+  Future<int> _decayDaysFuture = Future.value(0);
+  Future<int> _loggingStreakFuture = Future.value(0);
+  Future<List<Map<String, dynamic>>> _goalsFuture = Future.value([]);
+  // Stays pending until the first _loadData cycle computes the score.
+  Future<Map<String, dynamic>> _fmsFuture =
+      Completer<Map<String, dynamic>>().future;
+  // Supportive budget messages, cached per over-budget category per load.
+  final Map<String, Future<String>> _budgetMsgFutures = {};
+
   final _currentMonth = DateFormat('yyyy-MM').format(DateTime.now());
   final _lastMonth = DateFormat('yyyy-MM')
       .format(DateTime(DateTime.now().year, DateTime.now().month - 1));
@@ -2664,7 +2681,40 @@ class _DashboardState extends State<Dashboard> {
     ));
   }
 
+  /// Memoized FMS score for the home strip — depends on this month's
+  /// expenses, income and mode, so it is recomputed per _loadData cycle.
+  Future<Map<String, dynamic>> _computeFmsScore(List<Expense> thisMonthExpenses,
+      double monthlyIncome, bool incomeWalletMode) async {
+    final goals = await DBService.getGoals();
+    final budgets = await DBService.getBudgets();
+    final wallets = await DBService.getWallets();
+    final expMaps = thisMonthExpenses
+        .map((e) => {
+              'item_name': e.itemName,
+              'amount': e.amount,
+              'date': e.date,
+              'category': e.category,
+            })
+        .toList();
+    return FinancialManagement.getFinancialManagementScore(
+      thisMonthExpenses: expMaps,
+      budgets: budgets,
+      goals: goals,
+      monthlyIncome: monthlyIncome,
+      incomeWalletMode: incomeWalletMode,
+      wallets: wallets,
+    );
+  }
+
   Future<void> _loadData() async {
+    // Memoized futures for this load cycle (re-query guard, see fields above).
+    _taxpayerTypeFuture = DBService.getSetting('taxpayer_type');
+    _streakFuture = StreakService.getLoggingStreak();
+    _loggingStreakFuture = DBService.getLoggingStreak();
+    _scoreTrendFuture = ScoreTrend.getScoreTrend();
+    _decayDaysFuture = ScoreService.getDecayDays();
+    _goalsFuture = DBService.getGoals();
+    _budgetMsgFutures.clear();
     // Parallelize independent DB reads
     final expensesFuture = DBService.getExpenses();
     final thisMonthFuture = DBService.getExpenses(month: _currentMonth);
@@ -2688,6 +2738,8 @@ class _DashboardState extends State<Dashboard> {
 
     // Load new lightweight mode + spending limit settings in parallel
     final incomeWalletMode = await DBService.getIncomeWalletMode();
+    // FMS strip — memoized so rebuilds don't recompute the score
+    _fmsFuture = _computeFmsScore(thisMonthExpenses, income, incomeWalletMode);
     // Income frequency drives the payday-cycle budget period (bimonthly =
     // 15th & 30th resets budgets on the 1st and 15th).
     final incomeFrequency =
@@ -3803,9 +3855,24 @@ class _DashboardState extends State<Dashboard> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => StatefulBuilder(
         builder: (ctx, setSheet) {
+          // Section visibility is already loaded by _loadData; read from
+          // state instead of re-querying the settings DB per rebuild.
+          final values = <String, bool>{
+            'show_subscriptions': _showSubscriptions,
+            'show_quick_log': _showQuickLog,
+            'show_badges': _showBadges,
+            'show_mood_home': _showMoodHome,
+            'show_payday_countdown': _showPaydayCountdown,
+            'show_safe_to_spend': _showSafeToSpend,
+            'show_forecast': _showForecast,
+            'show_prediction': _showPrediction,
+            'show_monthly_recap': _showMonthlyRecap,
+            'show_challenges': _showChallenges,
+          };
           void toggle(String key, bool current) async {
             final next = !current;
             await DBService.setSetting(key, next ? 'true' : 'false');
+            values[key] = next;
             fireEvent(AppEvent.incomeChanged);
             if (ctx.mounted) setSheet(() {});
             // Also refresh the dashboard
@@ -3897,22 +3964,14 @@ class _DashboardState extends State<Dashboard> {
                     final key = item.$1;
                     final icon = item.$2;
                     final label = item.$3;
-                    return FutureBuilder<String?>(
-                      future: DBService.getSetting(key),
-                      builder: (_, snap) {
-                        final isOn = snap.data != 'false';
-                        return SwitchListTile(
-                          secondary:
-                              Icon(icon, size: 20, color: Colors.grey[600]),
-                          title:
-                              Text(label, style: const TextStyle(fontSize: 13)),
-                          value: isOn,
-                          contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 0),
-                          dense: true,
-                          onChanged: (_) => toggle(key, isOn),
-                        );
-                      },
+                    final isOn = values[key] ?? true;
+                    return SwitchListTile(
+                      secondary: Icon(icon, size: 20, color: Colors.grey[600]),
+                      title: Text(label, style: const TextStyle(fontSize: 13)),
+                      value: isOn,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 0),
+                      dense: true,
+                      onChanged: (_) => toggle(key, isOn),
                     );
                   }),
                 ],
@@ -6030,7 +6089,7 @@ class _DashboardState extends State<Dashboard> {
   /// GROUP 2A: Tax deadline urgent card — shown when a BIR deadline is within 30 days.
   Widget _buildTaxDeadlineCard(BuildContext context) {
     return FutureBuilder<String?>(
-      future: DBService.getSetting('taxpayer_type'),
+      future: _taxpayerTypeFuture,
       builder: (ctx, snap) {
         final taxpayerType = snap.data ?? 'non_vat';
         final deadlines =
@@ -6106,12 +6165,7 @@ class _DashboardState extends State<Dashboard> {
       if (next == null) return false;
       // Exclude indefinitely paused and time-paused items
       final pausedUntil = r['paused_until'] as String?;
-      if (pausedUntil == '9999-12-31') return false;
-      if (pausedUntil != null) {
-        try {
-          if (DateTime.parse(pausedUntil).isAfter(DateTime.now())) return false;
-        } catch (_) {}
-      }
+      if (isRecurringPaused(pausedUntil)) return false;
       return next.compareTo(today) <= 0;
     }).toList();
     if (dueItems.isEmpty) return const SizedBox.shrink();
@@ -6884,9 +6938,13 @@ class _DashboardState extends State<Dashboard> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: FutureBuilder<String>(
-                      future:
-                          BehavioralFeedbackService.getSupportiveBudgetMessage(
-                              cat, spent, budgetAmt > 0 ? budgetAmt : spent),
+                      // Memoized per category so rebuilds don't re-run the
+                      // message lookup; cleared on every _loadData cycle.
+                      future: _budgetMsgFutures.putIfAbsent(
+                          cat,
+                          () => BehavioralFeedbackService
+                              .getSupportiveBudgetMessage(cat, spent,
+                                  budgetAmt > 0 ? budgetAmt : spent)),
                       builder: (ctx, snap) {
                         final msg = snap.data ??
                             (isOver
@@ -7149,7 +7207,7 @@ class _DashboardState extends State<Dashboard> {
 
               // Logging streak mini-row — shown below Safe-to-Spend card
               FutureBuilder<int>(
-                future: StreakService.getLoggingStreak(),
+                future: _streakFuture,
                 builder: (context, snapshot) {
                   if (!snapshot.hasData) {
                     return const Padding(
@@ -7267,7 +7325,7 @@ class _DashboardState extends State<Dashboard> {
 
               // UX-4: Emergency fund prompt for users without one
               FutureBuilder<List<Map<String, dynamic>>>(
-                future: DBService.getGoals(),
+                future: _goalsFuture,
                 builder: (context, snap) {
                   final goals = snap.data ?? [];
                   final hasEmergencyFund = goals.any((g) =>
@@ -7723,7 +7781,7 @@ class _DashboardState extends State<Dashboard> {
                                 const SizedBox(width: 6),
                                 // Score trend vs last week
                                 FutureBuilder<int>(
-                                  future: ScoreTrend.getScoreTrend(),
+                                  future: _scoreTrendFuture,
                                   builder: (_, snap) {
                                     final diff = snap.data ?? 0;
                                     if (diff == 0)
@@ -7743,7 +7801,7 @@ class _DashboardState extends State<Dashboard> {
                             ),
                             // BT-2: Show decay indicator when active
                             FutureBuilder<int>(
-                              future: ScoreService.getDecayDays(),
+                              future: _decayDaysFuture,
                               builder: (_, snap) {
                                 final days = snap.data ?? 0;
                                 if (days <= 0) return const SizedBox.shrink();
@@ -7893,27 +7951,7 @@ class _DashboardState extends State<Dashboard> {
               // breakdown. Research: Khazneh (2026) / AccountaPal — management
               // behavior score should be co-located with health outcome score.
               FutureBuilder<Map<String, dynamic>>(
-                future: () async {
-                  final goals = await DBService.getGoals();
-                  final budgets = await DBService.getBudgets();
-                  final expMaps = _expenses
-                      .where((e) => e.date.startsWith(_currentMonth))
-                      .map((e) => {
-                            'item_name': e.itemName,
-                            'amount': e.amount,
-                            'date': e.date,
-                            'category': e.category,
-                          })
-                      .toList();
-                  return FinancialManagement.getFinancialManagementScore(
-                    thisMonthExpenses: expMaps,
-                    budgets: budgets,
-                    goals: goals,
-                    monthlyIncome: _monthlyIncome,
-                    incomeWalletMode: _incomeWalletMode,
-                    wallets: _wallets,
-                  );
-                }(),
+                future: _fmsFuture,
                 builder: (ctx, snap) {
                   if (!snap.hasData) return const SizedBox.shrink();
                   final fms = snap.data!;
@@ -7988,7 +8026,7 @@ class _DashboardState extends State<Dashboard> {
 
               // ── FEATURE #3: EXPENSE LOGGING STREAK COUNTER ─────────────────
               FutureBuilder<int>(
-                future: DBService.getLoggingStreak(),
+                future: _loggingStreakFuture,
                 builder: (context, snapshot) {
                   final streak = snapshot.data ?? 0;
                   if (streak == 0) return const SizedBox.shrink();

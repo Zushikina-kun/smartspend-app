@@ -79,15 +79,17 @@ void main() {
       expect(alerts, isEmpty);
     });
 
-    test('addPriceFromReceipt inserts a record and returns an id', () async {
-      final id = await PriceIntelligenceService.addPriceFromReceipt(
+    test('addPriceFromReceipt inserts a record', () async {
+      await PriceIntelligenceService.addPriceFromReceipt(
         productName: 'Rice',
         storeName: 'SM Supermarket',
         price: 55.0,
         date: DateTime.now(),
         category: 'Groceries',
       );
-      expect(id, greaterThan(0));
+      final all = await PriceIntelligenceService.getAllPrices();
+      expect(all, isNotEmpty);
+      expect(all.first.productName, 'Rice');
     });
 
     test('findPriceComparisons returns matching records', () async {

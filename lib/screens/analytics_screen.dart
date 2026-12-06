@@ -53,6 +53,37 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       []; // always current calendar month — used by 50/30/20, Wants vs Needs, Allowance Overview
   bool _loading = true;
   bool _incomeWalletMode = true; // mirrors the income_wallet_mode setting
+  // Re-query guard: memoized futures, assigned once per _loadData cycle so
+  // FutureBuilders don't re-run queries on every rebuild. The FMS future
+  // stays pending until the first load computes the score.
+  Future<Map<String, dynamic>> _fmsFuture =
+      Completer<Map<String, dynamic>>().future;
+  Future<List<Map<String, dynamic>>> _moodFuture = Future.value([]);
+
+  /// FMS score for the current month, computed once per _loadData cycle.
+  Future<Map<String, dynamic>> _computeFmsScore() async {
+    final goals = await DBService.getGoals();
+    final budgets = await DBService.getBudgets();
+    final wallets = await DBService.getWallets();
+    final iwMode = await DBService.getIncomeWalletMode();
+    final expMaps = _thisMonthExpenses
+        .map((e) => {
+              'item_name': e.itemName,
+              'amount': e.amount,
+              'date': e.date,
+              'category': e.category,
+            })
+        .toList();
+    return FinancialManagement.getFinancialManagementScore(
+      thisMonthExpenses: expMaps,
+      budgets: budgets,
+      goals: goals,
+      monthlyIncome: _monthlyIncome,
+      incomeWalletMode: iwMode,
+      wallets: wallets,
+    );
+  }
+
   double _monthlyIncome = 0;
   String? _aiAdvice;
   bool _loadingAdvice = false;
@@ -285,6 +316,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       _showMarketInsights = showMarketInsights;
       _loading = false;
     });
+    // Memoized futures for this load cycle (re-query guard, see fields).
+    _fmsFuture = _computeFmsScore();
+    _moodFuture = DBService.getMoodHistory(days: 30);
 
     // A-1: Compute year-over-year monthly totals (uses allExpenses regardless of period)
     if (_chartPeriod == 'yoy') {
@@ -2911,30 +2945,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         // Research basis: Khazneh (2026), AccountaPal — score
                         // trajectory is more useful when both metrics are visible.
                         FutureBuilder<Map<String, dynamic>>(
-                          future: () async {
-                            final goals = await DBService.getGoals();
-                            final budgets = await DBService.getBudgets();
-                            final wallets = await DBService.getWallets();
-                            final iwMode =
-                                await DBService.getIncomeWalletMode();
-                            final expMaps = _thisMonthExpenses
-                                .map((e) => {
-                                      'item_name': e.itemName,
-                                      'amount': e.amount,
-                                      'date': e.date,
-                                      'category': e.category,
-                                    })
-                                .toList();
-                            return FinancialManagement
-                                .getFinancialManagementScore(
-                              thisMonthExpenses: expMaps,
-                              budgets: budgets,
-                              goals: goals,
-                              monthlyIncome: _monthlyIncome,
-                              incomeWalletMode: iwMode,
-                              wallets: wallets,
-                            );
-                          }(),
+                          future: _fmsFuture,
                           builder: (ctx, snap) {
                             if (!snap.hasData) return const SizedBox.shrink();
                             final fms = snap.data!;
@@ -3059,30 +3070,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       Builder(builder: (ctx) {
                         final cs = Theme.of(ctx).colorScheme;
                         return FutureBuilder<Map<String, dynamic>>(
-                          future: () async {
-                            final goals = await DBService.getGoals();
-                            final budgets = await DBService.getBudgets();
-                            final wallets = await DBService.getWallets();
-                            final iwMode =
-                                await DBService.getIncomeWalletMode();
-                            final expMaps = _thisMonthExpenses
-                                .map((e) => {
-                                      'item_name': e.itemName,
-                                      'amount': e.amount,
-                                      'date': e.date,
-                                      'category': e.category,
-                                    })
-                                .toList();
-                            return FinancialManagement
-                                .getFinancialManagementScore(
-                              thisMonthExpenses: expMaps,
-                              budgets: budgets,
-                              goals: goals,
-                              monthlyIncome: _monthlyIncome,
-                              incomeWalletMode: iwMode,
-                              wallets: wallets,
-                            );
-                          }(),
+                          future: _fmsFuture,
                           builder: (ctx2, snap) {
                             if (!snap.hasData) return const SizedBox.shrink();
                             final fmsBd = snap.data!['breakdown']
@@ -4240,7 +4228,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
                     // Mood-spend correlation card
                     FutureBuilder<List<Map<String, dynamic>>>(
-                      future: DBService.getMoodHistory(days: 30),
+                      future: _moodFuture,
                       builder: (context, snap) {
                         final moodHistory = snap.data ?? [];
                         if (moodHistory.length < 5) {

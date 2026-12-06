@@ -28,12 +28,11 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
   StreamSubscription<AppEvent>? _eventSub;
   // G-2: monthly contributions per goal (goal_id -> total this month)
   Map<int, double> _monthlyContributions = {};
-  // GROUP 4B: cached round-up totals so rebuilds don't re-query the DB
-  final Map<int, Future<double>> _roundUpFutures = {};
-
-  /// Round-up total for a goal, computed once per goal per _load cycle.
-  Future<double> _roundUpTotalFor(int goalId) => _roundUpFutures.putIfAbsent(
-      goalId, () => DBService.getRoundUpTotalForGoal(goalId));
+  // GROUP 4B: round-up totals per goal, loaded once per _load cycle.
+  // Round-ups are already applied to each goal's current_amount when the
+  // expense is logged, so the progress bar includes them; this map powers
+  // the "includes ₱X from round-ups" breakdown chip.
+  Map<int, double> _roundUpTotals = {};
 
   @override
   void initState() {
@@ -53,23 +52,26 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
   }
 
   Future<void> _load() async {
-    // New load cycle: round-up totals must be re-fetched
-    _roundUpFutures.clear();
     final goals = await DBService.getGoals();
 
     // G-2: compute this-month contributions per goal
     final now = DateTime.now();
     final monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
     final Map<int, double> monthlyContribs = {};
+    final Map<int, double> roundUpTotals = {};
     for (final g in goals) {
       final id = g['id'] as int;
+      // GROUP 4B: round-up totals are loaded once per cycle, not per build
+      roundUpTotals[id] = await DBService.getRoundUpTotalForGoal(id);
       try {
         final history = await DBService.getGoalContributionHistory(id);
         double total = 0;
         for (final h in history) {
-          final dateStr = h['date'] as String? ?? '';
+          // History rows are stamped with `timestamp` and record the net
+          // `delta` of each contribution (reversals carry a negative delta).
+          final dateStr = h['timestamp'] as String? ?? '';
           if (dateStr.startsWith(monthKey)) {
-            total += (h['amount'] as num?)?.toDouble() ?? 0;
+            total += (h['delta'] as num?)?.toDouble() ?? 0;
           }
         }
         monthlyContribs[id] = total;
@@ -79,6 +81,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
     setState(() {
       _goals = goals;
       _monthlyContributions = monthlyContribs;
+      _roundUpTotals = roundUpTotals;
       _loading = false;
     });
 
@@ -1447,56 +1450,56 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                                         ),
                                       ),
                                     ),
-                                  // GROUP 4B: Round-up contributions chip
-                                  FutureBuilder<double>(
-                                    future: _roundUpTotalFor(g['id'] as int),
-                                    builder: (ctx, snap) {
-                                      final roundUp = snap.data ?? 0.0;
-                                      if (roundUp <= 0)
-                                        return const SizedBox.shrink();
-                                      return Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: ActionChip(
-                                          label: Text(
-                                            '₱${roundUp.toStringAsFixed(2)} from round-ups',
-                                            style:
-                                                const TextStyle(fontSize: 11),
-                                          ),
-                                          avatar: const Icon(
-                                              Icons.savings_outlined,
-                                              size: 14),
-                                          backgroundColor: Colors.green
-                                              .withValues(alpha: 0.08),
-                                          side: BorderSide(
-                                              color: Colors.green
-                                                  .withValues(alpha: 0.3)),
-                                          onPressed: () {
-                                            showDialog(
-                                              context: context,
-                                              builder: (_) => AlertDialog(
-                                                title: const Text(
-                                                    'Round-Up Savings'),
-                                                content: Text(
-                                                    '₱${roundUp.toStringAsFixed(2)} has been automatically saved to this goal through round-up savings. '
-                                                    'Round-ups are the small amounts added to reach the next whole number when you log an expense.'),
-                                                actions: [
-                                                  TextButton(
-                                                      onPressed: () =>
-                                                          Navigator.pop(
-                                                              context),
-                                                      child: const Text('OK')),
-                                                ],
-                                              ),
-                                            );
-                                          },
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 4, vertical: 0),
-                                          materialTapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
+                                  // GROUP 4B: Round-up contributions chip.
+                                  // current_amount already includes
+                                  // round-ups, so this is a breakdown, not
+                                  // an extra amount.
+                                  Builder(builder: (_) {
+                                    final roundUp =
+                                        _roundUpTotals[g['id'] as int] ?? 0.0;
+                                    if (roundUp <= 0) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    return Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: ActionChip(
+                                        label: Text(
+                                          'includes ₱${roundUp.toStringAsFixed(2)} from round-ups',
+                                          style: const TextStyle(fontSize: 11),
                                         ),
-                                      );
-                                    },
-                                  ),
+                                        avatar: const Icon(
+                                            Icons.savings_outlined,
+                                            size: 14),
+                                        backgroundColor: Colors.green
+                                            .withValues(alpha: 0.08),
+                                        side: BorderSide(
+                                            color: Colors.green
+                                                .withValues(alpha: 0.3)),
+                                        onPressed: () {
+                                          showDialog(
+                                            context: context,
+                                            builder: (_) => AlertDialog(
+                                              title: const Text(
+                                                  'Round-Up Savings'),
+                                              content: Text(
+                                                  '₱${roundUp.toStringAsFixed(2)} of this goal\'s progress comes from round-up savings, and is already included in the saved amount shown above. '
+                                                  'Round-ups are the small amounts added to reach the next whole number when you log an expense.'),
+                                              actions: [
+                                                TextButton(
+                                                    onPressed: () =>
+                                                        Navigator.pop(context),
+                                                    child: const Text('OK')),
+                                              ],
+                                            ),
+                                          );
+                                        },
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 4, vertical: 0),
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                    );
+                                  }),
                                 ], // closes Column children
                               ), // closes Column
                             ), // closes Card Padding

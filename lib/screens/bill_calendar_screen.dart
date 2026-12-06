@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
 import '../services/db_service.dart';
+import '../services/recurring_status.dart';
 import '../services/currency_service.dart';
 import '../widgets/info_button.dart';
 import '../widgets/peso_mascot.dart';
@@ -46,16 +47,10 @@ class _BillCalendarScreenState extends State<BillCalendarScreen> {
     final allRecurring = await DBService.getRecurring();
     // Exclude paused recurring items from the calendar
     final now = DateTime.now();
-    final recurring = allRecurring.where((r) {
-      final pausedUntil = r['paused_until'] as String?;
-      if (pausedUntil == null) return true;
-      if (pausedUntil == '9999-12-31') return false; // indefinitely paused
-      try {
-        return !DateTime.parse(pausedUntil).isAfter(now);
-      } catch (_) {
-        return true;
-      }
-    }).toList();
+    final recurring = allRecurring
+        .where(
+            (r) => !isRecurringPaused(r['paused_until'] as String?, now: now))
+        .toList();
     final debts = await DBService.getDebts();
     final goals = await DBService.getGoals();
     List<Map<String, dynamic>> installments = [];

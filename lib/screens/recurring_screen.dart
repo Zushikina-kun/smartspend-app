@@ -8,6 +8,7 @@ import '../services/peso_voice_service.dart';
 import '../services/currency_service.dart';
 import '../services/category_service.dart';
 import '../services/recurring_detector.dart';
+import '../services/recurring_status.dart';
 import '../widgets/peso_mascot.dart';
 import '../services/event_bus.dart';
 import '../widgets/info_button.dart';
@@ -327,8 +328,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
   Future<void> _logAllDue() async {
     final due = _items.where((r) {
       // Skip indefinitely paused items
-      final pausedUntil = r['paused_until'] as String?;
-      if (pausedUntil == '9999-12-31') return false;
+      if (isIndefinitelyPaused(r['paused_until'] as String?)) return false;
       try {
         final d = DateTime.parse(r['next_date'] as String);
         return !d.isAfter(DateTime.now());
@@ -395,7 +395,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
       // R-1: Check if this period is being skipped (paused_until set to next_date)
       final pausedUntil = item['paused_until'] as String?;
       if (pausedUntil != null &&
-          pausedUntil != '9999-12-31' &&
+          !isIndefinitelyPaused(pausedUntil) &&
           pausedUntil.isNotEmpty) {
         final pausedUntilDate = DateTime.tryParse(pausedUntil);
         if (pausedUntilDate != null && !pausedUntilDate.isBefore(now)) {
@@ -508,19 +508,18 @@ class _RecurringScreenState extends State<RecurringScreen> {
 
   Future<void> _togglePause(Map<String, dynamic> item) async {
     final pausedUntil = item['paused_until'] as String?;
-    final isIndefinitelyPaused = pausedUntil == '9999-12-31';
+    final isIndefinite = isIndefinitelyPaused(pausedUntil);
     await DBService.updateRecurring({
       ...item,
-      'paused_until': isIndefinitelyPaused ? null : '9999-12-31',
+      'paused_until': isIndefinite ? null : kIndefinitePauseDate,
     });
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(isIndefinitelyPaused
+        content: Text(isIndefinite
             ? "${item['title']} resumed"
             : "${item['title']} paused indefinitely"),
         behavior: SnackBarBehavior.floating,
-        backgroundColor:
-            isIndefinitelyPaused ? Colors.green : Colors.deepOrange,
+        backgroundColor: isIndefinite ? Colors.green : Colors.deepOrange,
       ));
       _load();
     }
@@ -740,8 +739,9 @@ class _RecurringScreenState extends State<RecurringScreen> {
             ],
           ),
           if (_items.any((r) {
-            final pausedUntil = r['paused_until'] as String?;
-            if (pausedUntil == '9999-12-31') return false;
+            if (isIndefinitelyPaused(r['paused_until'] as String?)) {
+              return false;
+            }
             try {
               final d = DateTime.parse(r['next_date'] as String);
               return !d.isAfter(DateTime.now());
@@ -918,9 +918,9 @@ class _RecurringScreenState extends State<RecurringScreen> {
                           _nextDateLabel(item['next_date'] as String);
                       final isOverdue = nextLabel == "Overdue";
                       final pausedUntil = item['paused_until'] as String?;
-                      final isIndefinitelyPaused = pausedUntil == '9999-12-31';
+                      final isIndef = isIndefinitelyPaused(pausedUntil);
                       final isSkipPending = pausedUntil != null &&
-                          pausedUntil != '9999-12-31' &&
+                          !isIndef &&
                           pausedUntil.isNotEmpty;
 
                       return Dismissible(
@@ -960,7 +960,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                               clipBehavior: Clip.none,
                               children: [
                                 CircleAvatar(
-                                  backgroundColor: isIndefinitelyPaused
+                                  backgroundColor: isIndef
                                       ? Colors.grey.withValues(alpha: 0.15)
                                       : isExpense
                                           ? Colors.redAccent
@@ -971,7 +971,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                                     isExpense
                                         ? Icons.arrow_upward
                                         : Icons.arrow_downward,
-                                    color: isIndefinitelyPaused
+                                    color: isIndef
                                         ? Colors.grey
                                         : isExpense
                                             ? Colors.redAccent
@@ -979,7 +979,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                                     size: 18,
                                   ),
                                 ),
-                                if (isIndefinitelyPaused)
+                                if (isIndef)
                                   const Positioned(
                                     right: -4,
                                     top: -4,
@@ -998,11 +998,11 @@ class _RecurringScreenState extends State<RecurringScreen> {
                                   child: Text(item['title'] as String,
                                       style: TextStyle(
                                           fontWeight: FontWeight.w500,
-                                          color: isIndefinitelyPaused
+                                          color: isIndef
                                               ? Colors.grey
                                               : null)),
                                 ),
-                                if (isIndefinitelyPaused)
+                                if (isIndef)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 6, vertical: 2),
@@ -1051,17 +1051,17 @@ class _RecurringScreenState extends State<RecurringScreen> {
                                   "${isExpense ? '-' : '+'}${CurrencyService.format((item['amount'] as num).toDouble())}",
                                   style: TextStyle(
                                       fontWeight: FontWeight.bold,
-                                      color: isIndefinitelyPaused
+                                      color: isIndef
                                           ? Colors.grey
                                           : isExpense
                                               ? Colors.redAccent
                                               : Colors.green),
                                 ),
                                 Text(
-                                  isIndefinitelyPaused ? "Paused" : nextLabel,
+                                  isIndef ? "Paused" : nextLabel,
                                   style: TextStyle(
                                       fontSize: 11,
-                                      color: isIndefinitelyPaused
+                                      color: isIndef
                                           ? Colors.deepOrange
                                           : isOverdue
                                               ? Colors.red
@@ -1138,12 +1138,12 @@ class _RecurringScreenState extends State<RecurringScreen> {
                                       value: 'pause',
                                       child: Row(children: [
                                         Icon(
-                                            isIndefinitelyPaused
+                                            isIndef
                                                 ? Icons.play_arrow_outlined
                                                 : Icons.pause_outlined,
                                             size: 16),
                                         const SizedBox(width: 8),
-                                        Text(isIndefinitelyPaused
+                                        Text(isIndef
                                             ? 'Resume'
                                             : 'Pause'),
                                       ]),
@@ -1376,10 +1376,9 @@ class _RecurringScreenState extends State<RecurringScreen> {
 
   Future<void> _showSwipeMenu(Map<String, dynamic> item) async {
     final pausedUntil = item['paused_until'] as String?;
-    final isIndefinitelyPaused = pausedUntil == '9999-12-31';
-    final isSkipPending = pausedUntil != null &&
-        pausedUntil != '9999-12-31' &&
-        pausedUntil.isNotEmpty;
+    final isIndef = isIndefinitelyPaused(pausedUntil);
+    final isSkipPending =
+        pausedUntil != null && !isIndef && pausedUntil.isNotEmpty;
 
     await showModalBottomSheet(
       context: context,
@@ -1409,13 +1408,13 @@ class _RecurringScreenState extends State<RecurringScreen> {
               },
             ),
             ListTile(
-              leading: Icon(isIndefinitelyPaused
+              leading: Icon(isIndef
                   ? Icons.play_arrow_outlined
                   : Icons.pause_outlined),
-              title: Text(isIndefinitelyPaused
+              title: Text(isIndef
                   ? "Resume recurring"
                   : "Pause indefinitely"),
-              subtitle: Text(isIndefinitelyPaused
+              subtitle: Text(isIndef
                   ? "Start tracking again"
                   : "Stop until manually resumed"),
               onTap: () {
