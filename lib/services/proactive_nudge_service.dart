@@ -65,6 +65,9 @@ class ProactiveNudgeService {
 
       await _checkGoalMilestone(goals);
 
+      // FIX G: goal momentum (on-track / off-track / completed)
+      await _checkGoalMomentum(goals, expenses, now);
+
       if (accountType == 'student' || accountType == 'general') {
         await _checkStaleIncome(income, now);
       }
@@ -308,6 +311,94 @@ class ProactiveNudgeService {
 
     await DBService.setSetting(weekKey, 'true');
     await _show(_idWeeklyCheckIn, title, body);
+  }
+
+  // ── FIX G: Savings goal momentum alerts ──────────────────────────────────
+  // After day 15, for each goal with a monthly_target:
+  //   on-track (contributions ≥ target): encouragement, once per month
+  //   off-track (< 50% of target): nudge, once per month
+  //   completed (current ≥ target): celebration, once ever
+  static Future<void> _checkGoalMomentum(List<Map<String, dynamic>> goals,
+      List<Expense> expenses, DateTime now) async {
+    if (goals.isEmpty) return;
+    final monthKey = DateFormat('yyyy-MM').format(now);
+
+    for (final g in goals) {
+      try {
+        final goalId = g['id'] as int;
+        final goalName = g['name'] as String;
+        final targetAmount = (g['target_amount'] as num).toDouble();
+        final currentAmount = (g['current_amount'] as num).toDouble();
+
+        // Completed check — fires once ever
+        if (currentAmount >= targetAmount) {
+          final completedKey = 'goal_complete_$goalId';
+          final fired = await DBService.getSetting(completedKey);
+          if (fired == null) {
+            await DBService.setSetting(completedKey, 'true');
+            await _show(
+              ('goal_complete_$goalId').hashCode,
+              '🎉 Goal reached: $goalName!',
+              'You\'ve hit your ₱${targetAmount.toStringAsFixed(0)} target! Congratulations! 🥳',
+            );
+          }
+          continue; // skip on-track/off-track for completed goals
+        }
+
+        // Only fire momentum alerts after day 15
+        if (now.day < 15) continue;
+
+        // Derive monthly_target: use column if set, else compute from deadline
+        double monthlyTarget = ((g['monthly_target'] as num?)?.toDouble() ?? 0);
+        if (monthlyTarget <= 0) {
+          final deadlineStr = g['deadline'] as String?;
+          if (deadlineStr != null && deadlineStr.isNotEmpty) {
+            try {
+              final deadline = DateTime.parse(deadlineStr);
+              final monthsLeft = (deadline.year - now.year) * 12 +
+                  (deadline.month - now.month);
+              final remaining = targetAmount - currentAmount;
+              monthlyTarget = remaining / (monthsLeft < 1 ? 1 : monthsLeft);
+            } catch (_) {}
+          }
+        }
+        if (monthlyTarget <= 0) continue;
+
+        // Sum goal contributions this month from goal_contribution_history
+        final db = await DBService.getDB();
+        final rows = await db.rawQuery('''
+          SELECT COALESCE(SUM(delta), 0) as total
+          FROM goal_contribution_history
+          WHERE goal_id = ? AND strftime('%Y-%m', timestamp) = ?
+        ''', [goalId, monthKey]);
+        final contributed = (rows.first['total'] as num).toDouble();
+
+        final onTrackKey = 'goal_ontrack_${goalId}_$monthKey';
+        final offTrackKey = 'goal_offtrack_${goalId}_$monthKey';
+
+        if (contributed >= monthlyTarget) {
+          final fired = await DBService.getSetting(onTrackKey);
+          if (fired == null) {
+            await DBService.setSetting(onTrackKey, 'true');
+            await _show(
+              ('goal_ontrack_${goalId}_$monthKey').hashCode,
+              '🎯 On track — $goalName!',
+              'You\'ve contributed ₱${contributed.toStringAsFixed(0)} this month — right on target. Keep it up!',
+            );
+          }
+        } else if (contributed < monthlyTarget * 0.5) {
+          final fired = await DBService.getSetting(offTrackKey);
+          if (fired == null) {
+            await DBService.setSetting(offTrackKey, 'true');
+            await _show(
+              ('goal_offtrack_${goalId}_$monthKey').hashCode,
+              '💡 $goalName needs attention',
+              'Halfway through the month but only ₱${contributed.toStringAsFixed(0)} saved toward $goalName. Target: ₱${monthlyTarget.toStringAsFixed(0)}/month.',
+            );
+          }
+        }
+      } catch (_) {}
+    }
   }
 
   // ── Internal: fire a local push notification ────────────────────────────
