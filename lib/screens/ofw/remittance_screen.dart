@@ -83,6 +83,7 @@ class _RemittanceScreenState extends State<RemittanceScreen> {
           platform: result.platform,
           fee: result.fee,
           notes: result.notes,
+          amountPHP: result.amountPHP,
         ));
       }
       _load();

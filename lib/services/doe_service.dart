@@ -200,10 +200,15 @@ class DoeService {
   /// Always returns true — there is no live DOE feed.
   static Future<bool> isLiveFeedUnavailable() async => true;
 
-  /// No-op: DOE has no live feed, so background refresh only refreshes the
-  /// static reference data into the cache (keeps the cache current).
+  /// Triggers a background refresh of the reference data cache.
+  /// Since there is no live DOE feed, this re-writes the static reference
+  /// data into the cache with the current timestamp, ensuring that
+  /// [isDataStale] and [cacheAgeDays] reflect the most recent access time.
+  /// Call sites that previously expected live-data priming now get a
+  /// guaranteed cache-stamp instead of a silent no-op.
   static void refreshInBackground({bool forceIfNeverFetched = false}) {
-    // No live fetch — silently do nothing to avoid pointless network calls.
-    // The reference data is written on first getFuelPrices() call.
+    // Re-stamp the cache so Tuesday-stale logic works correctly on
+    // subsequent launches.  No network call is made.
+    getFuelPrices(forceRefresh: true);
   }
 }

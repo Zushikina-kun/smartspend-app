@@ -309,6 +309,14 @@ class SSSService {
       'employerShare': 2778.75,
       'employeeShare': 1316.25
     },
+    // MSC ceiling bracket per SSS Circular 2023-001: MSC ₱30,000
+    {
+      'minSalary': 29750,
+      'maxSalary': 30000,
+      'totalContribution': 4200,
+      'employerShare': 2850.0,
+      'employeeShare': 1350.0
+    },
   ];
 
   /// Calculate monthly SSS contribution based on salary
