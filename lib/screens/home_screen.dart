@@ -3210,7 +3210,10 @@ class _DashboardState extends State<Dashboard> {
     // FIX J: Fuel spike home card — read setting written by DoeService
     try {
       final spike = await DBService.getSetting('fuel_spike_this_week');
-      if (mounted) setState(() => _fuelSpike = spike);
+      if (mounted) {
+        setState(() =>
+            _fuelSpike = (spike != null && spike.isNotEmpty) ? spike : null);
+      }
     } catch (_) {}
 
     // FIX C: Installment due within 3 days chip
@@ -6379,7 +6382,7 @@ class _DashboardState extends State<Dashboard> {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
               onPressed: () async {
-                await DBService.setSetting('fuel_spike_this_week', null);
+                await DBService.setSetting('fuel_spike_this_week', '');
                 if (mounted) setState(() => _fuelSpike = null);
               },
             ),

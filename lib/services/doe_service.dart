@@ -239,7 +239,7 @@ class DoeService {
           'fuel_price_prev_ron91_min', freshRon91.priceMin.toString());
 
       // Clear the previous week's spike flag before setting a new one
-      await DBService.setSetting('fuel_spike_this_week', null);
+      await DBService.setSetting('fuel_spike_this_week', '');
 
       if (prevMax == null) return; // first run — no comparison data
       if (prevMax == freshRon91.priceMax) return; // no change
