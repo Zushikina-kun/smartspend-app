@@ -4092,7 +4092,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                  "⚠️ Estimation only — not official tax advice.",
+                                  "⚠️ Estimation only — TRAIN Law (RA 10963), effective 2023. Not official tax advice.",
                                   style: TextStyle(
                                       fontSize: 11,
                                       color: Theme.of(context)
@@ -6135,6 +6135,8 @@ class _MarketInsightsCardState extends State<_MarketInsightsCard> {
 
   // Key currencies to show (PHP as base)
   static const _currencies = ['USD', 'EUR', 'GBP', 'JPY', 'SGD', 'AUD'];
+  // OFW corridor currencies — second row
+  static const _ofwCurrencies = ['SAR', 'AED', 'HKD', 'KRW'];
 
   @override
   void initState() {
@@ -6165,7 +6167,7 @@ class _MarketInsightsCardState extends State<_MarketInsightsCard> {
           if (response.statusCode == 200) {
             final data = jsonDecode(response.body);
             final allRates = data['rates'] as Map<String, dynamic>;
-            for (final code in _currencies) {
+            for (final code in [..._currencies, ..._ofwCurrencies]) {
               final rate = (allRates[code] as num?)?.toDouble();
               if (rate != null && rate > 0) {
                 await DBService.setSetting(
@@ -6180,7 +6182,7 @@ class _MarketInsightsCardState extends State<_MarketInsightsCard> {
 
       // Load from DB (fresh or cached)
       final rates = <String, double>{};
-      for (final code in _currencies) {
+      for (final code in [..._currencies, ..._ofwCurrencies]) {
         final cached = await DBService.getSetting('exchange_rate_$code');
         if (cached != null) rates[code] = double.tryParse(cached) ?? 0;
       }
@@ -6310,6 +6312,56 @@ class _MarketInsightsCardState extends State<_MarketInsightsCard> {
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                                 color: cs.outline.withValues(alpha: 0.2)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(code,
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold)),
+                              Text(
+                                '₱${(1 / rate).toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                '1 $code',
+                                style: TextStyle(
+                                    fontSize: 9,
+                                    color: cs.onSurface.withValues(alpha: 0.4)),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // OFW corridor currencies — second row
+                  Text(
+                    "OFW Corridors",
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: cs.onSurface.withValues(alpha: 0.5)),
+                  ),
+                  const SizedBox(height: 6),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _ofwCurrencies
+                          .where((c) => (_rates[c] ?? 0) > 0)
+                          .map((code) {
+                        final rate = _rates[code]!;
+                        return Container(
+                          margin: const EdgeInsets.only(right: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color: Colors.amber.withValues(alpha: 0.3)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
