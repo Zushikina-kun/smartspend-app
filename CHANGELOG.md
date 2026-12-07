@@ -2,6 +2,14 @@
 
 All notable changes to SmartSpend are documented here.
 
+## [3.5.15] - 2026-12-07
+
+### Fixed (tests & polish)
+- **Bulk savings-goal DB query** — goal aggregation now queries all goals in one pass instead of per-goal N+1 queries.
+- **History cap raised** — transaction history caps increased from 100 to 500 rows for wallets and recurring items, and to 1,000 for general expense/income history.
+- **Completed-goal chip fix** — the goal dashboard completed-goal chip now correctly shows only completed goals (was showing all goals).
+- **Test coverage for RemittanceService, SssService, DoeService** — unit tests added for remittance back-fill logic, SSS contribution table floor guard, and DOE fuel-price cache expiry (Tuesday 06:00 PHT).
+
 ## [3.5.14] - 2026-12-07
 
 ### Added

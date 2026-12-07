@@ -1,9 +1,9 @@
 # SmartSpend
 
 **AI-Assisted Financial Tracking & Advisory for Filipinos**  
-Version v3.5.10 | Lucid Frame | Academic Year 2026–2027, 1st Semester
+Version v3.5.15 | Lucid Frame | Academic Year 2026–2027, 1st Semester
 
-[![Download](https://img.shields.io/badge/Download-v3.5.10-00C896?style=for-the-badge&logo=android)](https://github.com/Zushikina-kun/smartspend-app/releases/latest)
+[![Download](https://img.shields.io/badge/Download-v3.5.15-00C896?style=for-the-badge&logo=android)](https://github.com/Zushikina-kun/smartspend-app/releases/latest)
 [![Website](https://img.shields.io/badge/Website-smartspend-00C896?style=for-the-badge&logo=googlechrome)](https://zushikina-kun.github.io/smartspend-app/)
 
 ---
@@ -25,6 +25,12 @@ SmartSpend is free. Source Available License (Non-Commercial) — see LICENSE. I
 SmartSpend is a free AI-powered personal finance tracker for Android, built for everyday Filipino users. It helps you record, analyze, and manage your spending with minimal effort — using voice, camera, or just typing naturally in Taglish or English.
 
 ---
+
+## What's New in v3.5.15
+
+- 🛠️ **Tests & polish** — bulk savings-goal DB query (N+1 eliminated), history cap raised (500 for wallets/recurring, 1,000 for expenses/income), completed-goal chip fix, test coverage for RemittanceService/SssService/DoeService
+
+*Previous release:*
 
 ## What's New in v3.5.14
 

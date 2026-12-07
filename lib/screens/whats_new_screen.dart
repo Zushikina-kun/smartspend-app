@@ -7,8 +7,8 @@ import '../widgets/peso_mascot.dart';
 class WhatsNewScreen extends StatelessWidget {
   const WhatsNewScreen({super.key});
 
-  static const _version = '3.5.14';
-  static const _prefKey = 'whats_new_seen_3_5_14';
+  static const _version = '3.5.15';
+  static const _prefKey = 'whats_new_seen_3_5_15';
 
   static Future<bool> shouldShow() async {
     final prefs = await SharedPreferences.getInstance();
@@ -21,6 +21,11 @@ class WhatsNewScreen extends StatelessWidget {
   }
 
   static const _features = [
+    (
+      '🛠️',
+      'Tests & Polish (v3.5.15)',
+      'Bulk savings-goal DB query eliminates N+1 queries. History caps raised to 500 for wallets/recurring, 1,000 for expenses/income. Completed-goal chip now correctly filters. Test coverage added for RemittanceService, SssService, and DoeService.',
+    ),
     (
       '💱',
       'Live Exchange Rates in Remittance Tracker (v3.5.14)',
