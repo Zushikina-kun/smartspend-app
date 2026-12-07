@@ -34,6 +34,9 @@ class TaxReminderService {
         {'name': 'Q3 VAT Return (2550Q)', 'month': 10, 'day': 25, 'year': year},
         {'name': 'Q4 VAT Return (2550Q)', 'month': 1, 'day': 25, 'year': year},
         annualItr,
+        ..._registrationRenewal(year),
+        ..._withholdingCertificates(year),
+        ..._monthlyVat(year),
       ];
     } else if (taxpayerType == 'professional' ||
         taxpayerType == 'mixed_income') {
@@ -62,32 +65,34 @@ class TaxReminderService {
           'day': 30,
           'year': year
         },
-        // 1701Q quarterly deadlines
+        // 1701Q quarterly ITR — correct BIR deadlines (not same as 2551Q)
         {
           'name': 'Q1 Quarterly ITR (1701Q)',
-          'month': 1,
+          'month': 5,
           'day': 15,
           'year': year
         },
         {
           'name': 'Q2 Quarterly ITR (1701Q)',
-          'month': 4,
+          'month': 8,
           'day': 15,
           'year': year
         },
         {
           'name': 'Q3 Quarterly ITR (1701Q)',
-          'month': 7,
+          'month': 11,
           'day': 15,
           'year': year
         },
         {
           'name': 'Q4 Quarterly ITR (1701Q)',
-          'month': 10,
+          'month': 2,
           'day': 15,
           'year': year
         },
         annualItr,
+        ..._registrationRenewal(year),
+        ..._withholdingCertificates(year),
       ];
     } else {
       // non_vat (default)
@@ -117,6 +122,8 @@ class TaxReminderService {
           'year': year
         },
         annualItr,
+        ..._registrationRenewal(year),
+        ..._withholdingCertificates(year),
       ];
     }
 
@@ -143,6 +150,79 @@ class TaxReminderService {
     deadlines
         .sort((a, b) => (a['daysAway'] as int).compareTo(b['daysAway'] as int));
     return deadlines;
+  }
+
+  /// BIR Registration renewal — January 31 every year (all taxpayer types).
+  static List<Map<String, dynamic>> _registrationRenewal(int year) {
+    return [
+      {
+        'name': 'BIR Registration Renewal (0605)',
+        'month': 1,
+        'day': 31,
+        'year': year
+      },
+    ];
+  }
+
+  /// 2306/2307 Expanded Withholding Certificates — 10th of each following month
+  /// (all taxpayer types). Generate for the next 12 months from now.
+  static List<Map<String, dynamic>> _withholdingCertificates(int year) {
+    final result = <Map<String, dynamic>>[];
+    for (int m = 1; m <= 12; m++) {
+      // Certificate for month m is due on the 10th of month m+1
+      int dueMonth = m + 1;
+      int dueYear = year;
+      if (dueMonth > 12) {
+        dueMonth -= 12;
+        dueYear += 1;
+      }
+      result.add({
+        'name': '2306/2307 Withholding Certificate (${_monthAbbr(m)})',
+        'month': dueMonth,
+        'day': 10,
+        'year': dueYear,
+      });
+    }
+    return result;
+  }
+
+  /// 2550M Monthly VAT Return — 20th of each following month (VAT type only).
+  static List<Map<String, dynamic>> _monthlyVat(int year) {
+    final result = <Map<String, dynamic>>[];
+    for (int m = 1; m <= 12; m++) {
+      int dueMonth = m + 1;
+      int dueYear = year;
+      if (dueMonth > 12) {
+        dueMonth -= 12;
+        dueYear += 1;
+      }
+      result.add({
+        'name': '2550M Monthly VAT Return (${_monthAbbr(m)})',
+        'month': dueMonth,
+        'day': 20,
+        'year': dueYear,
+      });
+    }
+    return result;
+  }
+
+  static String _monthAbbr(int m) {
+    const abbrs = [
+      '',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
+    return abbrs[m];
   }
 
   /// Estimates income tax using both 8% flat rate and graduated rates.
