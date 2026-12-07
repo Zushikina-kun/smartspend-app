@@ -54,6 +54,10 @@ class _PalawaganScreenState extends State<PalawaganScreen> {
     final membersCtrl =
         TextEditingController(text: existing?['members'] as String? ?? '');
     int currentRound = (existing?['current_round'] as int?) ?? 1;
+    // FIX D: next contribution date and payout round
+    final nextContribCtrl = TextEditingController(
+        text: existing?['next_contribution_date'] as String? ?? '');
+    int payoutRound = (existing?['payout_round'] as int?) ?? 0;
 
     // PAL-1: variable contributions
     bool variableMode = false;
@@ -252,6 +256,34 @@ class _PalawaganScreenState extends State<PalawaganScreen> {
                             icon: const Icon(Icons.add_circle_outline),
                             onPressed: () => setS(() => currentRound++)),
                       ]),
+                      const SizedBox(height: 10),
+                      // FIX D: next contribution date
+                      TextField(
+                        controller: nextContribCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Next contribution date (YYYY-MM-DD)',
+                          hintText: 'e.g. 2026-02-01',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      // FIX D: payout round stepper
+                      Row(children: [
+                        const Text("My payout round: ",
+                            style: TextStyle(fontSize: 13)),
+                        IconButton(
+                            icon: const Icon(Icons.remove_circle_outline),
+                            onPressed: payoutRound > 0
+                                ? () => setS(() => payoutRound--)
+                                : null),
+                        Text(payoutRound == 0 ? 'None' : '$payoutRound',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
+                        IconButton(
+                            icon: const Icon(Icons.add_circle_outline),
+                            onPressed: () => setS(() => payoutRound++)),
+                      ]),
                     ],
                   ),
                 ),
@@ -294,6 +326,12 @@ class _PalawaganScreenState extends State<PalawaganScreen> {
                         'created_at': DateTime.now().toIso8601String(),
                         // PAL-1: clear members_json when saving in uniform mode
                         'members_json': membersJson,
+                        // FIX D: contribution date and payout round
+                        'next_contribution_date':
+                            nextContribCtrl.text.trim().isNotEmpty
+                                ? nextContribCtrl.text.trim()
+                                : null,
+                        'payout_round': payoutRound,
                       };
                       if (existing != null) {
                         await DBService.updatePalawagan(

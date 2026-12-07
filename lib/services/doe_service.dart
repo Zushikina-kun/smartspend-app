@@ -191,6 +191,10 @@ class DoeService {
             ))
         .toList();
     await _writeCache(fresh);
+
+    // FIX J: compare with previous week's snapshot and record spike direction
+    await _checkFuelSpike(fresh, cached);
+
     return fresh;
   }
 
@@ -206,6 +210,43 @@ class DoeService {
     final cached = await _getCached();
     if (cached.isEmpty) return null;
     return DateTime.now().difference(cached.first.fetchedAt).inDays;
+  }
+
+  /// FIX J: Compare fresh reference data against previous snapshot and
+  /// record 'up'/'down' in the fuel_spike_this_week setting key.
+  /// Previous snapshot is stored in settings after each Tuesday refresh.
+  /// Auto-clears on the next Tuesday crossover (via null write before next refresh).
+  static Future<void> _checkFuelSpike(
+      List<FuelPrice> fresh, List<FuelPrice> previous) async {
+    try {
+      // Find RON 91 in fresh and prev
+      final freshRon91 =
+          fresh.where((p) => p.commodity.contains('91')).firstOrNull;
+      final prevRon91 =
+          previous.where((p) => p.commodity.contains('91')).firstOrNull;
+
+      if (freshRon91 == null) return;
+
+      // Read previously stored max (from last Tuesday)
+      final prevMaxStr =
+          await DBService.getSetting('fuel_price_prev_ron91_max');
+      final prevMax = prevMaxStr != null ? double.tryParse(prevMaxStr) : null;
+
+      // Store current as the new "prev" for next Tuesday
+      await DBService.setSetting(
+          'fuel_price_prev_ron91_max', freshRon91.priceMax.toString());
+      await DBService.setSetting(
+          'fuel_price_prev_ron91_min', freshRon91.priceMin.toString());
+
+      // Clear the previous week's spike flag before setting a new one
+      await DBService.setSetting('fuel_spike_this_week', null);
+
+      if (prevMax == null) return; // first run — no comparison data
+      if (prevMax == freshRon91.priceMax) return; // no change
+
+      final spike = freshRon91.priceMax > prevMax ? 'up' : 'down';
+      await DBService.setSetting('fuel_spike_this_week', spike);
+    } catch (_) {}
   }
 
   /// Always returns true — there is no live DOE feed.

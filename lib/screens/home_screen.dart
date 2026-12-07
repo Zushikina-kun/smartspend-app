@@ -2594,6 +2594,12 @@ class _DashboardState extends State<Dashboard> {
   // FEAT-002: Price intelligence alerts
   List<Map<String, dynamic>> _priceAlerts = [];
 
+  // Smart alerts home card state (FIX J, K, L)
+  String? _fuelSpike; // 'up', 'down', or null
+  List<Map<String, dynamic>> _installmentsDue3Days = [];
+  List<Map<String, dynamic>> _earlyPayoffOpportunities = [];
+  double _dtiPct = 0; // monthly installment obligations / income
+
   // Re-query guard: memoized futures assigned once per _loadData cycle so
   // FutureBuilders on the build path don't re-run queries on every rebuild.
   // Defaults only satisfy the type system — _loadData assigns real futures
@@ -3199,6 +3205,86 @@ class _DashboardState extends State<Dashboard> {
     try {
       final alerts = await PriceIntelligenceService.checkForPriceAlerts();
       if (mounted) setState(() => _priceAlerts = alerts);
+    } catch (_) {}
+
+    // FIX J: Fuel spike home card — read setting written by DoeService
+    try {
+      final spike = await DBService.getSetting('fuel_spike_this_week');
+      if (mounted) setState(() => _fuelSpike = spike);
+    } catch (_) {}
+
+    // FIX C: Installment due within 3 days chip
+    try {
+      final db = await DBService.getDB();
+      final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+      final in3DaysStr = DateTime.now()
+          .add(const Duration(days: 3))
+          .toIso8601String()
+          .substring(0, 10);
+      final rows = await db.rawQuery('''
+        SELECT s.*, p.title, p.provider
+        FROM installment_schedule s
+        JOIN installment_plans p ON s.plan_id = p.id
+        WHERE s.status = 'pending' AND s.due_date >= ? AND s.due_date <= ?
+      ''', [todayStr, in3DaysStr]);
+      if (mounted) setState(() => _installmentsDue3Days = rows.toList());
+    } catch (_) {}
+
+    // FIX K: Early payoff opportunity — wallet total vs remaining plan balance
+    try {
+      final wallets = await DBService.getWallets();
+      final plans = await DBService.getInstallmentPlans();
+      final walletTotal =
+          wallets.fold<double>(0, (s, w) => s + (w['balance'] as num));
+      final opportunities = <Map<String, dynamic>>[];
+      for (final plan in plans) {
+        final title = plan['title'] as String? ?? 'Plan';
+        final planId = plan['id'] as int;
+        final monthsTotal = (plan['months_total'] as num? ?? 1).toInt();
+        final monthsPaid = (plan['months_paid'] as num? ?? 0).toInt();
+        final monthly = (plan['monthly_payment'] as num? ?? 0).toDouble();
+        final remaining = (monthsTotal - monthsPaid) * monthly;
+        if (remaining <= 0) continue;
+        final dismissKey =
+            await DBService.getSetting('early_payoff_dismissed_$planId');
+        if (dismissKey == 'true') continue;
+        if (walletTotal > remaining) {
+          final walletName = wallets.isNotEmpty
+              ? (wallets.reduce((a, b) =>
+                      (a['balance'] as num) > (b['balance'] as num)
+                          ? a
+                          : b)['name'] as String? ??
+                  'Wallet')
+              : 'Wallet';
+          opportunities.add({
+            'planId': planId,
+            'title': title,
+            'remaining': remaining,
+            'walletName': walletName,
+            'walletTotal': walletTotal,
+          });
+        }
+      }
+      if (mounted) setState(() => _earlyPayoffOpportunities = opportunities);
+    } catch (_) {}
+
+    // FIX L: High DTI card — total monthly installment obligations / income
+    try {
+      final income = await DBService.getMonthlyIncome();
+      if (income > 0) {
+        final plans = await DBService.getInstallmentPlans();
+        double monthlyObligations = 0;
+        for (final plan in plans) {
+          final monthsPaid = (plan['months_paid'] as num? ?? 0).toInt();
+          final monthsTotal = (plan['months_total'] as num? ?? 1).toInt();
+          if (monthsPaid < monthsTotal) {
+            monthlyObligations +=
+                (plan['monthly_payment'] as num? ?? 0).toDouble();
+          }
+        }
+        final dtiPct = monthlyObligations / income * 100;
+        if (mounted) setState(() => _dtiPct = dtiPct);
+      }
     } catch (_) {}
   }
 
@@ -6213,6 +6299,194 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
+  /// GROUP 2C: Installment due within 3 days chip (FIX C).
+  Widget _buildInstallmentDueChip(BuildContext context) {
+    if (_installmentsDue3Days.isEmpty) return const SizedBox.shrink();
+    final count = _installmentsDue3Days.length;
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.deepOrange.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.deepOrange.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            const Text('📅', style: TextStyle(fontSize: 18)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '$count installment${count == 1 ? '' : 's'} due within 3 days',
+                style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: cs.onSurface),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// GROUP 2D: Fuel price spike home card (FIX J).
+  Widget _buildFuelSpikeCard(BuildContext context) {
+    if (_fuelSpike == null) return const SizedBox.shrink();
+    final isUp = _fuelSpike == 'up';
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: (isUp ? Colors.red : Colors.green).withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+              color: (isUp ? Colors.red : Colors.green).withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            const Text('⛽', style: TextStyle(fontSize: 20)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Fuel prices adjusted this week',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: isUp ? Colors.red : Colors.green),
+                  ),
+                  Text(
+                    isUp
+                        ? 'Reference prices increased. Verify at the pump.'
+                        : 'Reference prices decreased. Good news for drivers!',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: cs.onSurface.withValues(alpha: 0.6)),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: Icon(Icons.close,
+                  size: 16, color: cs.onSurface.withValues(alpha: 0.4)),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: () async {
+                await DBService.setSetting('fuel_spike_this_week', null);
+                if (mounted) setState(() => _fuelSpike = null);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// GROUP 2E: Early payoff opportunity card (FIX K).
+  Widget _buildEarlyPayoffCard(
+      BuildContext context, Map<String, dynamic> opportunity) {
+    final planId = opportunity['planId'] as int;
+    final title = opportunity['title'] as String;
+    final remaining = opportunity['remaining'] as double;
+    final walletName = opportunity['walletName'] as String;
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.teal.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.teal.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            const Text('💡', style: TextStyle(fontSize: 20)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Early payoff possible',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  Text(
+                    'Your $walletName balance can cover $title (₱${remaining.toStringAsFixed(0)} remaining)',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: cs.onSurface.withValues(alpha: 0.6)),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: Icon(Icons.close,
+                  size: 16, color: cs.onSurface.withValues(alpha: 0.4)),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: () async {
+                await DBService.setSetting(
+                    'early_payoff_dismissed_$planId', 'true');
+                if (mounted) {
+                  setState(() => _earlyPayoffOpportunities
+                      .removeWhere((o) => o['planId'] == planId));
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// GROUP 2F: High DTI warning card (FIX L).
+  Widget _buildHighDtiCard(BuildContext context) {
+    if (_dtiPct <= 30) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.amber.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            const Text('⚠️', style: TextStyle(fontSize: 20)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'High debt load',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  Text(
+                    '${_dtiPct.toStringAsFixed(0)}% of income goes to installments. Recommended: ≤30%',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: cs.onSurface.withValues(alpha: 0.6)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// FEAT-002: Price Intelligence Alert Card
   Widget _buildPriceAlertCard(BuildContext context) {
     if (_priceAlerts.isEmpty) return const SizedBox.shrink();
@@ -7189,6 +7463,15 @@ class _DashboardState extends State<Dashboard> {
               _buildTaxDeadlineCard(context),
               // GROUP 2B: Recurring due today/this week
               _buildRecurringDueChip(context),
+              // GROUP 2C: Installment due within 3 days chip (FIX C)
+              _buildInstallmentDueChip(context),
+              // GROUP 2D: Fuel spike home card (FIX J)
+              _buildFuelSpikeCard(context),
+              // GROUP 2E: Early payoff opportunity (FIX K)
+              ..._earlyPayoffOpportunities
+                  .map((o) => _buildEarlyPayoffCard(context, o)),
+              // GROUP 2F: High DTI warning (FIX L)
+              _buildHighDtiCard(context),
 
               // ── FEATURE PORTALS (QUICK ACCESS) ────────────────────────────
               // Section: Quick Actions
@@ -10666,6 +10949,8 @@ class _GovContributionsMiniCard extends StatefulWidget {
 class _GovContributionsMiniCardState extends State<_GovContributionsMiniCard> {
   bool _loading = true;
   double _totalYTD = 0;
+  int _daysToMonthEnd = 99;
+  List<String> _missingAgencies = [];
 
   @override
   void initState() {
@@ -10678,6 +10963,8 @@ class _GovContributionsMiniCardState extends State<_GovContributionsMiniCard> {
     try {
       final db = await DBService.getDB();
       final year = DateTime.now().year.toString();
+      final now = DateTime.now();
+      final monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
 
       final result = await db.rawQuery('''
         SELECT COALESCE(SUM(amount), 0) as total 
@@ -10688,10 +10975,29 @@ class _GovContributionsMiniCardState extends State<_GovContributionsMiniCard> {
 
       final total = (result.first['total'] as num).toDouble();
 
+      // FIX E: check per-agency contributions this month for deadline chip
+      final lastDayOfMonth = DateTime(now.year, now.month + 1, 0).day;
+      final daysToEnd = lastDayOfMonth - now.day;
+      final showDeadlineChip = daysToEnd <= 7;
+      final agencies = ['SSS', 'PhilHealth', 'Pag-IBIG'];
+      final missingAgencies = <String>[];
+      if (showDeadlineChip) {
+        for (final agency in agencies) {
+          final rows = await db.rawQuery('''
+            SELECT COUNT(*) as c FROM expenses
+            WHERE category = ? AND strftime('%Y-%m', date) = ?
+          ''', [agency, monthKey]);
+          final count = (rows.first['c'] as int? ?? 0);
+          if (count == 0) missingAgencies.add(agency);
+        }
+      }
+
       if (mounted) {
         setState(() {
           _totalYTD = total;
           _loading = false;
+          _daysToMonthEnd = daysToEnd;
+          _missingAgencies = missingAgencies;
         });
       }
     } catch (_) {
@@ -10702,16 +11008,23 @@ class _GovContributionsMiniCardState extends State<_GovContributionsMiniCard> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const SizedBox.shrink();
-    if (_totalYTD == 0)
-      return const SizedBox.shrink(); // Hide if no contributions yet
+    // Show if contributions logged OR if deadline approaching with missing agencies
+    final showDeadline = _daysToMonthEnd <= 7 && _missingAgencies.isNotEmpty;
+    if (_totalYTD == 0 && !showDeadline) return const SizedBox.shrink();
 
     final cs = Theme.of(context).colorScheme;
     final year = DateTime.now().year;
+    final cardColor = showDeadline
+        ? Colors.orange.withOpacity(0.08)
+        : Colors.blue.withOpacity(0.08);
+    final borderColor = showDeadline
+        ? Colors.orange.withOpacity(0.35)
+        : Colors.blue.withOpacity(0.25);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.blue.withOpacity(0.08),
+        color: cardColor,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: () {
@@ -10727,7 +11040,7 @@ class _GovContributionsMiniCardState extends State<_GovContributionsMiniCard> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.blue.withOpacity(0.25)),
+              border: Border.all(color: borderColor),
             ),
             child: Row(
               children: [
@@ -10753,13 +11066,23 @@ class _GovContributionsMiniCardState extends State<_GovContributionsMiniCard> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        'SSS, PhilHealth, Pag-IBIG',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurface.withOpacity(0.6),
+                      if (showDeadline)
+                        Text(
+                          '${_missingAgencies.join(', ')} due in $_daysToMonthEnd day${_daysToMonthEnd == 1 ? '' : 's'}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.orange,
+                          ),
+                        )
+                      else
+                        Text(
+                          'SSS, PhilHealth, Pag-IBIG',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: cs.onSurface.withOpacity(0.6),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
