@@ -7,8 +7,8 @@ import '../widgets/peso_mascot.dart';
 class WhatsNewScreen extends StatelessWidget {
   const WhatsNewScreen({super.key});
 
-  static const _version = '3.5.13';
-  static const _prefKey = 'whats_new_seen_3_5_13';
+  static const _version = '3.5.14';
+  static const _prefKey = 'whats_new_seen_3_5_14';
 
   static Future<bool> shouldShow() async {
     final prefs = await SharedPreferences.getInstance();
@@ -22,34 +22,44 @@ class WhatsNewScreen extends StatelessWidget {
 
   static const _features = [
     (
-      '🧹',
-      'Code Quality & Polish (v3.5.13)',
-      'This update is a behind-the-scenes cleanup: a shared paused-filter helper replaces duplicated recurring filtering logic, and price intelligence no longer relies on ad-hoc sentinel values.',
+      '💱',
+      'Live Exchange Rates in Remittance Tracker (v3.5.14)',
+      'Rates are now fetched live from open.er-api.com and cached on your device. The display shows "Rate: 1 USD = ₱X as of [date]" with a mid-market disclaimer. Falls back to reference rates when offline.',
     ),
     (
-      '💰',
-      'Round-Ups Count in Goal Progress (v3.5.13)',
-      'Round-up contributions now count toward goal progress, shortfall, and the monthly reminder check — goals funded by round-ups are no longer flagged as behind schedule.',
+      '🌏',
+      '10-Corridor OFW Currency List (v3.5.14)',
+      'The Remittance Tracker now supports USD, SAR, AED, SGD, HKD, JPY, GBP, EUR, KRW, and QAR — covering the most common OFW remittance corridors.',
     ),
     (
-      '⚡',
-      'Memoized Database Queries (v3.5.13)',
-      'Screens that queried the database on every rebuild now memoize their queries, cutting redundant database load and keeping scrolling smooth.',
+      '🤖',
+      'Peso AI Currency Conversion (v3.5.14)',
+      'Ask Peso to convert between 57 currencies using live PHP-pivot math. Falls back to reference rates with an offline disclaimer when no connection is available.',
     ),
     (
-      '🧭',
-      'Tools & Hub Full-Screen Route (v3.5.12)',
-      'The Tools & Hub now opens as a full-screen page, so the back button actually takes you back instead of trapping you inside a nested panel.',
+      '⛽',
+      'Honest Fuel Price Ranges (v3.5.14)',
+      'The broken DOE scraper is replaced with DOE-sourced reference ranges (RON 91 ~₱62–68/L, Diesel ~₱59–65/L). Prices refresh every Tuesday at 06:00 PHT per RA 8479. Pull-to-refresh shows a notification and a banner explains the weekly adjustment schedule.',
     ),
     (
-      '🔗',
-      'Cross-Screen Contextual Navigation (v3.5.12)',
-      'Everything is interconnected: the tax deadline card jumps to its filing action, the recurring due chip opens the due item, budget cards offer "View transactions" and "Ask Peso", the savings goal round-up chip shows round-up contributions, debt cards offer "Simulate payoff", and wallet cards link to their full history.',
+      '🏛️',
+      'Government Contributions Corrected (v3.5.14)',
+      'PhilHealth 5% (Circular 2023-0014), Pag-IBIG 1%/2% split with ₱200 employer cap (RA 9679), SSS table extended to MSC ₱30,000 (Circular 2023-001), and BIR TRAIN Law brackets labelled (RA 10963). All entries show effectivity dates and official verify-at-source links.',
     ),
     (
-      '📅',
-      'Paused Recurring Excluded from Calendars (v3.5.12)',
-      'Paused recurring rules no longer appear in the Bill Calendar or Cash Flow Forecast, so projections match reality.',
+      '📊',
+      'Market Insights OFW Row (v3.5.14)',
+      'SAR, AED, HKD, and KRW exchange rates now appear in the Market Insights card alongside USD, SGD, EUR, and JPY — covering the top OFW remittance currencies.',
+    ),
+    (
+      '🏦',
+      'Bank Rate Freshness Label (v3.5.14)',
+      'The Bank Comparison screen now shows an "as of [month]" label on all rate figures so you can tell at a glance how current the data is.',
+    ),
+    (
+      '🔧',
+      'Historical Remittance Records Fixed (v3.5.14)',
+      'Old remittance entries that were missing a peso amount are now back-filled automatically using fallback reference rates, so your full history displays correctly.',
     ),
   ];
 

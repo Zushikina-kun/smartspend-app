@@ -2,6 +2,26 @@
 
 All notable changes to SmartSpend are documented here.
 
+## [3.5.14] - 2026-12-07
+
+### Added
+- **Remittance Tracker: live cached exchange rates** — `CurrencyService` now fetches live mid-market rates from open.er-api.com and caches them in SharedPreferences. The rate display shows "Rate: 1 USD = ₱X as of [date]" with a mid-market disclaimer. Falls back to reference rates when the cache is empty (e.g. offline on first open).
+- **Remittance Tracker: 10-corridor OFW currency list** — USD, SAR, AED, SGD, HKD, JPY, GBP, EUR, KRW, QAR (up from the previous partial list).
+- **Market Insights: OFW row** — SAR, AED, HKD, KRW added alongside the existing USD/SGD/EUR/JPY columns in the Market Insights card.
+- **Peso AI `convert_currency` action** — 57 currencies, PHP-pivot math. Falls back to reference rates with an offline disclaimer when live rates are unavailable.
+- **Bank comparison rates "as of [month]" label** — `BankComparisonScreen` now labels all rate figures with the month they were last updated so users can see freshness at a glance.
+
+### Changed
+- **Fuel price feed replaced** — the dead DOE scraper is removed. Fuel prices now show honest reference ranges (RON 91 ~₱62–68/L, Diesel ~₱59–65/L) sourced from DOE published pump-price advisories. Cache expires every Tuesday at 06:00 PHT per RA 8479 (weekly adjustment schedule). Pull-to-refresh shows a SnackBar; the banner now explains the weekly adjustment schedule.
+- **Government Contributions rates corrected and sourced:**
+  - **PhilHealth** — 5% premium rate with ₱10,000 monthly floor and ₱100,000 ceiling per PhilHealth Circular 2023-0014 (effective June 2023). Effectivity date and verify-at-source link shown.
+  - **Pag-IBIG** — 1% (≤₱1,500 MSC) / 2% (>₱1,500 MSC) employee rate + ₱200 employer cap per RA 9679. Effectivity date and verify-at-source link shown.
+  - **SSS** — contribution table extended to MSC ₱30,000 with an explicit ₱4,000 MSC floor guard per SSS Circular 2023-001 (effective January 2023). Effectivity date and verify-at-source link shown.
+  - **BIR TRAIN Law** — income tax brackets labelled with RA 10963 reference (effective January 2023). Effectivity date and verify-at-source link shown.
+
+### Fixed
+- **Pre-migration remittance `amount_php` back-filled** — existing remittance rows with a null `amount_php` are back-filled on first open using fallback reference rates so historical records display a peso amount.
+
 ## [3.5.13] - 2026-12-07
 
 ### Fixed (code quality / polish)

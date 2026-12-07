@@ -26,11 +26,18 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
 
 ---
 
-## What's New in v3.5.13
+## What's New in v3.5.14
 
-- 🧹 **Code quality & polish** — deduplicated paused-filter helper, price-intelligence sentinel cleanup, round-ups counted in goal progress/shortfall/reminder guard, and memoized FutureBuilder DB queries
+- 💱 **Live exchange rates in Remittance Tracker** — rates fetched from open.er-api.com, cached in SharedPreferences, displayed as "Rate: 1 USD = ₱X as of [date]" with mid-market disclaimer; falls back to reference rates offline
+- 🌏 **10-corridor OFW currency list** — USD, SAR, AED, SGD, HKD, JPY, GBP, EUR, KRW, QAR
+- 🤖 **Peso AI can now convert currencies** — 57 currencies via `convert_currency` action, PHP-pivot math, offline fallback with disclaimer
+- ⛽ **Fuel prices now honest** — dead DOE scraper replaced with DOE reference ranges (RON 91 ~₱62–68/L, Diesel ~₱59–65/L); cache refreshes every Tuesday 06:00 PHT per RA 8479; pull-to-refresh with SnackBar
+- 🏛️ **Government contributions corrected** — PhilHealth 5% (Circular 2023-0014), Pag-IBIG 1%/2% split + ₱200 employer cap (RA 9679), SSS table to MSC ₱30,000 (Circular 2023-001), BIR TRAIN Law brackets (RA 10963); all show effectivity dates and verify-at-source links
+- 📊 **Market Insights OFW row** — SAR, AED, HKD, KRW added to the exchange-rate card
+- 🏦 **Bank comparison rates freshness label** — "as of [month]" shown on all rate figures
+- 🔧 **Historical remittance records fixed** — pre-migration rows with missing peso amounts back-filled via fallback rates
 
-*Also shipped in v3.5.12: Tools & Hub full-screen route, analytics contextual action buttons, cross-screen contextual navigation, paused recurring excluded from calendars, net worth & DTI installment schedule amounts, price-intelligence soft-delete guard, and review-loop fixes.*
+*Also shipped in v3.5.13: code quality & polish — deduplicated paused-filter helper, price-intelligence sentinel cleanup, round-ups in goal progress, memoized DB queries.*
 
 **Final Defense Date:** November 20, 2026 at 11:00 AM *(completed)*
 
