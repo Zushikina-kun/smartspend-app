@@ -304,7 +304,7 @@ class SSSService {
     },
     {
       'minSalary': 24750,
-      'maxSalary': 29750,
+      'maxSalary': 29749,
       'totalContribution': 4095,
       'employerShare': 2778.75,
       'employeeShare': 1316.25

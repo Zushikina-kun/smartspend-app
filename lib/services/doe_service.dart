@@ -202,13 +202,17 @@ class DoeService {
 
   /// Triggers a background refresh of the reference data cache.
   /// Since there is no live DOE feed, this re-writes the static reference
-  /// data into the cache with the current timestamp, ensuring that
-  /// [isDataStale] and [cacheAgeDays] reflect the most recent access time.
-  /// Call sites that previously expected live-data priming now get a
-  /// guaranteed cache-stamp instead of a silent no-op.
+  /// data into the cache with the current timestamp only when the cache is
+  /// stale (past the most-recent Tuesday 06:00 PHT reset) or empty.
+  /// Callers that invoke this on every launch will not reset the clock on a
+  /// still-valid cache — [isDataStale] continues to reflect the original
+  /// fetch time until a genuine Tuesday boundary has passed.
   static void refreshInBackground({bool forceIfNeverFetched = false}) {
-    // Re-stamp the cache so Tuesday-stale logic works correctly on
-    // subsequent launches.  No network call is made.
-    getFuelPrices(forceRefresh: true);
+    isDataStale().then((stale) {
+      if (stale) {
+        // Re-stamp only when stale so Tuesday-stale logic is not masked.
+        getFuelPrices(forceRefresh: true);
+      }
+    });
   }
 }

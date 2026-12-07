@@ -421,6 +421,8 @@ class DBService {
       "ALTER TABLE budgets ADD COLUMN period TEXT DEFAULT 'monthly'",
       // PAL-1 — paluwagan per-member variable contributions
       "ALTER TABLE paluwagan ADD COLUMN members_json TEXT",
+      // price-exchange — stored PHP equivalent for remittance tracking
+      "ALTER TABLE remittances ADD COLUMN amount_php REAL DEFAULT 0",
     ];
     for (final sql in cols) {
       try {
