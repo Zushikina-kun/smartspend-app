@@ -2405,6 +2405,81 @@ class _AIScreenState extends State<AIScreen> {
                 "✅ $insName added: ₱${insPremium.toStringAsFixed(0)}/$insFreq (next due: $nextDue)");
           }
           break;
+        case 'convert_currency':
+          // Currency conversion using live cached mid-market rates
+          final fromCode =
+              (action.params['from_currency'] as String? ?? '').toUpperCase();
+          final toCode =
+              (action.params['to_currency'] as String? ?? '').toUpperCase();
+          final convertAmt = (action.params['amount'] as num?)?.toDouble() ?? 0;
+          if (fromCode.isNotEmpty && toCode.isNotEmpty && convertAmt > 0) {
+            final prefs = await SharedPreferences.getInstance();
+            final updatedTs = prefs.getString('exchange_rate_updated');
+            String updatedLabel = '';
+            if (updatedTs != null) {
+              final dt = DateTime.tryParse(updatedTs);
+              if (dt != null) {
+                updatedLabel = DateFormat('MMM d, yyyy').format(dt);
+              }
+            }
+            // All rates are foreign per 1 PHP.
+            // PHP per foreign = 1 / rate.
+            double result;
+            String resultText;
+            if (fromCode == 'PHP' && toCode == 'PHP') {
+              result = convertAmt;
+              resultText = '₱${convertAmt.toStringAsFixed(2)}';
+            } else if (fromCode == 'PHP') {
+              final rateTo = double.tryParse(
+                  prefs.getString('exchange_rate_$toCode') ?? '');
+              if (rateTo == null || rateTo <= 0) {
+                _showActionSnackbar(
+                    "No cached rate for $toCode — open Currency screen to load rates.");
+                break;
+              }
+              result = convertAmt * rateTo;
+              final sym = CurrencyService.currencySymbols[toCode] ?? toCode;
+              resultText =
+                  '$sym${result.toStringAsFixed(toCode == 'JPY' || toCode == 'KRW' ? 0 : 2)} ($toCode)';
+            } else if (toCode == 'PHP') {
+              final rateFrom = double.tryParse(
+                  prefs.getString('exchange_rate_$fromCode') ?? '');
+              if (rateFrom == null || rateFrom <= 0) {
+                _showActionSnackbar(
+                    "No cached rate for $fromCode — open Currency screen to load rates.");
+                break;
+              }
+              result = convertAmt / rateFrom;
+              resultText = '₱${result.toStringAsFixed(2)}';
+            } else {
+              final rateFrom = double.tryParse(
+                  prefs.getString('exchange_rate_$fromCode') ?? '');
+              final rateTo = double.tryParse(
+                  prefs.getString('exchange_rate_$toCode') ?? '');
+              if (rateFrom == null || rateFrom <= 0) {
+                _showActionSnackbar(
+                    "No cached rate for $fromCode — open Currency screen to load rates.");
+                break;
+              }
+              if (rateTo == null || rateTo <= 0) {
+                _showActionSnackbar(
+                    "No cached rate for $toCode — open Currency screen to load rates.");
+                break;
+              }
+              final phpAmount = convertAmt / rateFrom;
+              result = phpAmount * rateTo;
+              final sym = CurrencyService.currencySymbols[toCode] ?? toCode;
+              resultText =
+                  '$sym${result.toStringAsFixed(toCode == 'JPY' || toCode == 'KRW' ? 0 : 2)} ($toCode)';
+            }
+            final disclaimer = updatedLabel.isNotEmpty
+                ? 'mid-market rate as of $updatedLabel — actual bank/remittance center rates vary'
+                : 'mid-market rate — actual bank/remittance center rates vary';
+            _showActionSnackbar(
+                '💱 ${convertAmt.toStringAsFixed(fromCode == 'JPY' || fromCode == 'KRW' ? 0 : 2)} $fromCode = $resultText ($disclaimer)');
+          }
+          break;
+
         case 'add_installment_rebate':
           // Record a rebate on an installment plan
           final rebatePlanTitle = action.params['plan_title'] as String? ?? '';
