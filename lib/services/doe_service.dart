@@ -18,6 +18,7 @@
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'db_service.dart';
 
 class FuelPrice {
@@ -120,29 +121,39 @@ class DoeService {
   // If the cache fetchedAt is before that timestamp the data is stale.
 
   /// Returns the most recent Tuesday 06:00 Asia/Manila expressed as UTC.
-  static DateTime _mostRecentTuesdayReset() {
-    // Current time in PHT (UTC+8)
-    final nowUtc = DateTime.now().toUtc();
-    final nowPht = nowUtc.add(const Duration(hours: 8));
+  /// [nowUtc] defaults to [DateTime.now().toUtc()] and is exposed only for
+  /// unit-testing time-boundary edge cases.
+  @visibleForTesting
+  static DateTime mostRecentTuesdayResetForTest(DateTime nowUtc) =>
+      _mostRecentTuesdayResetFrom(nowUtc);
 
-    // Find the most recent Tuesday in PHT
+  static DateTime _mostRecentTuesdayReset() =>
+      _mostRecentTuesdayResetFrom(DateTime.now().toUtc());
+
+  static DateTime _mostRecentTuesdayResetFrom(DateTime nowUtc) {
+    // Work entirely in UTC.
+    // Tuesday 06:00 PHT = Monday 22:00 UTC (PHT is UTC+8, no DST).
+    // So the weekly reset anchor is "Monday 22:00 UTC".
+
+    // Find the most recent occurrence of Monday 22:00 UTC on or before nowUtc.
     // DateTime.weekday: Monday=1, Tuesday=2, ..., Sunday=7
-    int daysSinceTuesday = (nowPht.weekday - 2) % 7; // 0 on Tuesday
-    final latestTuesdayPht = DateTime(
-      nowPht.year,
-      nowPht.month,
-      nowPht.day - daysSinceTuesday,
-      6, // 06:00 PHT
+    int daysSinceMonday = (nowUtc.weekday - 1) % 7; // 0 on Monday, 1 on Tue...
+    final latestMondayUtc = DateTime.utc(
+      nowUtc.year,
+      nowUtc.month,
+      nowUtc.day - daysSinceMonday,
+      22, // 22:00 UTC = Tuesday 06:00 PHT
       0,
     );
 
-    // If it's Tuesday but before 06:00 PHT, use the previous Tuesday
-    final resetPht = nowPht.isAfter(latestTuesdayPht)
-        ? latestTuesdayPht
-        : latestTuesdayPht.subtract(const Duration(days: 7));
+    // If we haven't yet reached 22:00 UTC on the current week's Monday, use
+    // the previous Monday.
+    final resetUtc =
+        nowUtc.isAfter(latestMondayUtc) || nowUtc == latestMondayUtc
+            ? latestMondayUtc
+            : latestMondayUtc.subtract(const Duration(days: 7));
 
-    // Convert back to UTC for comparison (PHT = UTC+8)
-    return resetPht.subtract(const Duration(hours: 8));
+    return resetUtc;
   }
 
   /// Returns true when cached data should be considered stale.

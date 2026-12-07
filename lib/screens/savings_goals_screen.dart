@@ -58,13 +58,21 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
     final now = DateTime.now();
     final monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
     final Map<int, double> monthlyContribs = {};
-    final Map<int, double> roundUpTotals = {};
+
+    // GROUP 4B: bulk-fetch all round-up totals in one query instead of
+    // issuing one query per goal. getGoalContributionHistory cannot be batched
+    // across goals because each goal may have a different count of rows and
+    // the history is used for per-goal monthly-contribution filtering below;
+    // a single cross-goal history query would require post-filtering in Dart
+    // and offer little gain given the typical goal count is small (< 20).
+    final Map<int, double> roundUpTotals =
+        await DBService.getRoundUpTotalsForAllGoals();
+
     for (final g in goals) {
       final id = g['id'] as int;
-      // GROUP 4B: round-up totals are loaded once per cycle, not per build
-      roundUpTotals[id] = await DBService.getRoundUpTotalForGoal(id);
       try {
-        final history = await DBService.getGoalContributionHistory(id);
+        final history =
+            await DBService.getGoalContributionHistory(id, limit: 200);
         double total = 0;
         for (final h in history) {
           // History rows are stamped with `timestamp` and record the net
@@ -1454,7 +1462,9 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                                   // current_amount already includes
                                   // round-ups, so this is a breakdown, not
                                   // an extra amount.
+                                  // Hidden on completed goals (current_amount >= target).
                                   Builder(builder: (_) {
+                                    if (done) return const SizedBox.shrink();
                                     final roundUp =
                                         _roundUpTotals[g['id'] as int] ?? 0.0;
                                     if (roundUp <= 0) {

@@ -3609,7 +3609,7 @@ class DBService {
   }
 
   static Future<List<Map<String, dynamic>>> getScanHistory(
-      {int limit = 50}) async {
+      {int limit = 200}) async {
     final db = await getDB();
     return db.query('scan_history', orderBy: 'scanned_at DESC', limit: limit);
   }
@@ -4028,7 +4028,7 @@ class DBService {
 
   /// Get balance change history for a specific wallet, newest first
   static Future<List<Map<String, dynamic>>> getWalletHistory(int walletId,
-      {int limit = 50}) async {
+      {int limit = 200}) async {
     final db = await getDB();
     try {
       return await db.query(
@@ -4060,7 +4060,7 @@ class DBService {
 
   /// Get budget change history for a category, newest first
   static Future<List<Map<String, dynamic>>> getBudgetHistory(String category,
-      {int limit = 50}) async {
+      {int limit = 200}) async {
     final db = await getDB();
     try {
       return await db.query(
@@ -4078,7 +4078,7 @@ class DBService {
   /// Get goal contribution history for a specific goal, newest first
   static Future<List<Map<String, dynamic>>> getGoalContributionHistory(
       int goalId,
-      {int limit = 50}) async {
+      {int limit = 200}) async {
     final db = await getDB();
     try {
       return await db.query(
@@ -4108,9 +4108,30 @@ class DBService {
     }
   }
 
+  /// Returns round-up totals for every goal in a single SQL query.
+  /// The returned map is keyed by goal_id; goals with no round-ups are absent
+  /// (callers should use `?? 0.0` when looking up a specific id).
+  static Future<Map<int, double>> getRoundUpTotalsForAllGoals() async {
+    final db = await getDB();
+    try {
+      final rows = await db.rawQuery(
+        'SELECT round_up_goal_id, COALESCE(SUM(round_up_amount), 0) as total '
+        'FROM expenses '
+        'WHERE round_up_goal_id IS NOT NULL AND deleted_at IS NULL '
+        'GROUP BY round_up_goal_id',
+      );
+      return {
+        for (final r in rows)
+          (r['round_up_goal_id'] as int): (r['total'] as num).toDouble()
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
   /// Get monthly income change history, newest first
   static Future<List<Map<String, dynamic>>> getIncomeHistory(
-      {int limit = 50}) async {
+      {int limit = 200}) async {
     final db = await getDB();
     try {
       return await db.query(
