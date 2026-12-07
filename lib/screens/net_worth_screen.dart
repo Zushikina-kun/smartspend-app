@@ -3,6 +3,7 @@ import '../l10n/app_localizations.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../services/db_service.dart';
+import '../services/notification_service.dart';
 
 class NetWorthScreen extends StatefulWidget {
   const NetWorthScreen({super.key});
@@ -153,6 +154,9 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
         _totalDebtsOwed = debtsOwed;
         _loading = false;
       });
+      // Check net worth milestone after computing final value
+      NotificationService.checkNetWorthMilestone(
+          totalAssets - totalLiabilities);
     }
   }
 

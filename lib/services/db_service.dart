@@ -423,6 +423,13 @@ class DBService {
       "ALTER TABLE paluwagan ADD COLUMN members_json TEXT",
       // price-exchange — stored PHP equivalent for remittance tracking
       "ALTER TABLE remittances ADD COLUMN amount_php REAL DEFAULT 0",
+      // smart-alerts — paluwagan date/payout columns (FIX D)
+      "ALTER TABLE paluwagan ADD COLUMN next_contribution_date TEXT",
+      "ALTER TABLE paluwagan ADD COLUMN payout_round INTEGER DEFAULT 0",
+      // smart-alerts — credit limit on installment plans (FIX F2)
+      "ALTER TABLE installment_plans ADD COLUMN credit_limit REAL DEFAULT 0",
+      // smart-alerts — savings goals monthly target (FIX G, verify/add)
+      "ALTER TABLE savings_goals ADD COLUMN monthly_target REAL DEFAULT 0",
     ];
     for (final sql in cols) {
       try {
@@ -3565,9 +3572,10 @@ class DBService {
       }
     }
     fireEvent(AppEvent.expenseChanged);
+    // Cancel installment due reminders for the paid schedule row
+    NotificationService.cancelInstallmentReminders(scheduleId);
   }
 
-  /// Helper: insert expense and return its row id.
   static Future<int?> insertExpenseAndReturnId(
       Map<String, dynamic> data) async {
     final db = await getDB();

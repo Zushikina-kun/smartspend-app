@@ -49,6 +49,10 @@ class NotificationService {
     await androidPlugin?.requestNotificationsPermission();
 
     _initialized = true;
+
+    // Schedule the weekly fuel price alert (Tuesday 06:05 PHT)
+    // Fire-and-forget: runs after init so it doesn't block startup
+    scheduleFuelPriceAlert();
   }
 
   /// Show a weekly spending summary notification
@@ -1192,5 +1196,485 @@ class NotificationService {
         ),
       ),
     );
+  }
+
+  // ── FIX B: Fuel price weekly push notification ────────────────────────────
+
+  /// Schedule a weekly fuel price alert every Tuesday at 06:05 Asia/Manila.
+  /// ID: 3001. Channel: fuel_price_alerts.
+  /// Gate: fuel_alerts_enabled setting (default: true).
+  static Future<void> scheduleFuelPriceAlert() async {
+    await init();
+    if (kIsWeb) return;
+    try {
+      final enabled =
+          (await DBService.getSetting('fuel_alerts_enabled')) != 'false';
+      if (!enabled) return;
+
+      final location = tz.getLocation('Asia/Manila');
+      final now = tz.TZDateTime.now(location);
+
+      // Find next Tuesday 06:05
+      tz.TZDateTime nextTuesday =
+          tz.TZDateTime(location, now.year, now.month, now.day, 6, 5);
+      // Advance to Tuesday (weekday 2 in Dart)
+      int daysUntilTuesday = (DateTime.tuesday - now.weekday + 7) % 7;
+      if (daysUntilTuesday == 0 && now.isAfter(nextTuesday)) {
+        daysUntilTuesday = 7;
+      }
+      nextTuesday = nextTuesday.add(Duration(days: daysUntilTuesday));
+
+      await _plugin.zonedSchedule(
+        3001,
+        '⛽ Weekly Fuel Price Update',
+        'DOE reference: RON 91 ₱62–68/L · Diesel ₱59–65/L · Kerosene ₱62–68/L. Verify at the pump.',
+        nextTuesday,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'fuel_price_alerts',
+            'Fuel Price Updates',
+            channelDescription: 'Weekly DOE reference price updates',
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        payload: 'fuel_price_weekly',
+      );
+    } catch (_) {}
+  }
+
+  // ── FIX C: Installment/BNPL payment due reminders ─────────────────────────
+
+  /// Check installment_schedule rows due within 3 days or today.
+  /// Channel: installment_reminders. IDs: hashCode of 'inst_3d_$id' / 'inst_due_$id'.
+  static Future<void> checkInstallmentsDue() async {
+    await init();
+    if (kIsWeb) return;
+    try {
+      final todayKey = DateTime.now().toIso8601String().substring(0, 10);
+      final lastKey =
+          await DBService.getSetting('installment_reminder_last_check');
+      if (lastKey == todayKey) return;
+      await DBService.setSetting('installment_reminder_last_check', todayKey);
+
+      final db = await DBService.getDB();
+      final now = DateTime.now();
+      final in3Days = now.add(const Duration(days: 3));
+      final in3DaysStr = in3Days.toIso8601String().substring(0, 10);
+
+      // Get pending schedule rows due within 3 days
+      final rows = await db.rawQuery('''
+        SELECT s.*, p.title, p.provider, p.months_paid, p.months_total
+        FROM installment_schedule s
+        JOIN installment_plans p ON s.plan_id = p.id
+        WHERE s.status = 'pending'
+          AND s.due_date <= ?
+          AND s.due_date >= ?
+        ORDER BY s.due_date ASC
+      ''', [in3DaysStr, todayKey]);
+
+      for (final row in rows) {
+        final scheduleId = row['id'] as int;
+        final dueDateStr = row['due_date'] as String;
+        final amountDue = (row['amount_due'] as num).toDouble();
+        final title = row['title'] as String? ?? 'Payment Plan';
+        final provider = row['provider'] as String?;
+        final planLabel = provider != null ? '$title ($provider)' : title;
+
+        final dueDate = DateTime.parse(dueDateStr);
+        final diff =
+            dueDate.difference(DateTime(now.year, now.month, now.day)).inDays;
+
+        if (diff <= 0) {
+          // Due today or overdue
+          await _plugin.show(
+            ('inst_due_$scheduleId').hashCode,
+            '🚨 $planLabel payment due today!',
+            '₱${amountDue.toStringAsFixed(0)} — pay now to avoid late fees',
+            const NotificationDetails(
+              android: AndroidNotificationDetails(
+                'installment_reminders',
+                'Installment Reminders',
+                channelDescription: 'BNPL and installment plan due dates',
+                importance: Importance.high,
+                priority: Priority.high,
+              ),
+            ),
+          );
+        } else if (diff <= 3) {
+          // Due in 1–3 days
+          await _plugin.show(
+            ('inst_3d_$scheduleId').hashCode,
+            '📅 $planLabel due in $diff day${diff == 1 ? '' : 's'}',
+            '₱${amountDue.toStringAsFixed(0)} due on $dueDateStr. Plan: ${provider ?? title}',
+            const NotificationDetails(
+              android: AndroidNotificationDetails(
+                'installment_reminders',
+                'Installment Reminders',
+                channelDescription: 'BNPL and installment plan due dates',
+                importance: Importance.defaultImportance,
+                priority: Priority.defaultPriority,
+              ),
+            ),
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
+  /// Cancel both installment due notification IDs for a schedule row.
+  static Future<void> cancelInstallmentReminders(int scheduleId) async {
+    await init();
+    if (kIsWeb) return;
+    await _plugin.cancel(('inst_3d_$scheduleId').hashCode);
+    await _plugin.cancel(('inst_due_$scheduleId').hashCode);
+  }
+
+  // ── FIX D: Paluwagan reminders ─────────────────────────────────────────────
+
+  /// Check paluwagan groups for contribution due tomorrow and payout notifications.
+  /// Channel: paluwagan_reminders. IDs: hashCode of 'pal_contrib_$id' / 'pal_payout_$id'.
+  static Future<void> checkPalawaganReminders() async {
+    await init();
+    if (kIsWeb) return;
+    try {
+      final todayKey = DateTime.now().toIso8601String().substring(0, 10);
+      final lastKey =
+          await DBService.getSetting('paluwagan_reminder_last_check');
+      if (lastKey == todayKey) return;
+      await DBService.setSetting('paluwagan_reminder_last_check', todayKey);
+
+      final groups = await DBService.getPalawaganGroups();
+      final now = DateTime.now();
+      final tomorrow = DateTime(now.year, now.month, now.day + 1)
+          .toIso8601String()
+          .substring(0, 10);
+
+      for (final g in groups) {
+        final id = g['id'] as int;
+        final name = g['name'] as String;
+        final amount = (g['contribution_amount'] as num).toDouble();
+        final currentRound = g['current_round'] as int? ?? 1;
+        final payoutRound = g['payout_round'] as int? ?? 0;
+        final nextContrib = g['next_contribution_date'] as String?;
+
+        // Contribution reminder: 1 day before next_contribution_date
+        if (nextContrib != null && nextContrib == tomorrow) {
+          await _plugin.show(
+            ('pal_contrib_$id').hashCode,
+            '🤝 $name — contribution due tomorrow',
+            '₱${amount.toStringAsFixed(0)} — your round contribution is due. Prepare your payment!',
+            const NotificationDetails(
+              android: AndroidNotificationDetails(
+                'paluwagan_reminders',
+                'Paluwagan Reminders',
+                channelDescription:
+                    'Rotating savings contribution and payout alerts',
+                importance: Importance.high,
+                priority: Priority.high,
+              ),
+            ),
+          );
+        }
+
+        // Payout notification: when current_round matches payout_round
+        if (payoutRound > 0 && currentRound == payoutRound) {
+          final payoutKey = 'pal_payout_fired_${id}_$currentRound';
+          final alreadyFired = await DBService.getSetting(payoutKey);
+          if (alreadyFired == null) {
+            await DBService.setSetting(payoutKey, 'true');
+            await _plugin.show(
+              ('pal_payout_$id').hashCode,
+              '🎉 It\'s your Paluwagan payout!',
+              '$name — Round $currentRound. You receive the pot this round! 🥳',
+              const NotificationDetails(
+                android: AndroidNotificationDetails(
+                  'paluwagan_reminders',
+                  'Paluwagan Reminders',
+                  channelDescription:
+                      'Rotating savings contribution and payout alerts',
+                  importance: Importance.high,
+                  priority: Priority.high,
+                ),
+              ),
+            );
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  // ── FIX E: Government contribution push notifications ──────────────────────
+
+  /// Fire within 7 days of month end if no SSS/PhilHealth/Pag-IBIG expense logged
+  /// this month yet. Fixed IDs: 3010/3011/3012. Channel: gov_contributions.
+  /// Gate: gov_contribution_alerts_enabled (default: true). Once per day.
+  static Future<void> checkGovContributionsDue() async {
+    await init();
+    if (kIsWeb) return;
+    try {
+      final enabled =
+          (await DBService.getSetting('gov_contribution_alerts_enabled')) !=
+              'false';
+      if (!enabled) return;
+
+      final todayKey = DateTime.now().toIso8601String().substring(0, 10);
+      final lastKey = await DBService.getSetting('gov_contribution_last_check');
+      if (lastKey == todayKey) return;
+      await DBService.setSetting('gov_contribution_last_check', todayKey);
+
+      final now = DateTime.now();
+      final lastDayOfMonth = DateTime(now.year, now.month + 1, 0).day;
+      final daysToMonthEnd = lastDayOfMonth - now.day;
+      if (daysToMonthEnd > 7) return; // too early in month
+
+      final monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+      final db = await DBService.getDB();
+
+      final agencies = [
+        {
+          'name': 'SSS',
+          'id': 3010,
+          'copy':
+              'SSS monthly contribution deadline approaching. Tap to log your payment.'
+        },
+        {
+          'name': 'PhilHealth',
+          'id': 3011,
+          'copy':
+              'PhilHealth monthly contribution deadline approaching. Tap to log your payment.'
+        },
+        {
+          'name': 'Pag-IBIG',
+          'id': 3012,
+          'copy':
+              'Pag-IBIG monthly contribution deadline approaching. Tap to log your payment.'
+        },
+      ];
+
+      for (final agency in agencies) {
+        final agencyName = agency['name'] as String;
+        final notifId = agency['id'] as int;
+        final copy = agency['copy'] as String;
+
+        // Check if contribution logged this month
+        final rows = await db.rawQuery('''
+          SELECT COUNT(*) as c FROM expenses
+          WHERE category = ? AND strftime('%Y-%m', date) = ?
+        ''', [agencyName, monthKey]);
+        final count = (rows.first['c'] as int? ?? 0);
+        if (count > 0) continue; // already logged — skip
+
+        await _plugin.show(
+          notifId,
+          '📋 $agencyName contribution due this month',
+          copy,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'gov_contributions',
+              'Gov Contribution Reminders',
+              channelDescription:
+                  'SSS / PhilHealth / Pag-IBIG due date reminders',
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
+            ),
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+
+  // ── FIX H: Net worth milestone notifications ───────────────────────────────
+
+  /// Check net worth milestones ₱50k, ₱100k, ₱250k, ₱500k, ₱1M.
+  /// Fire once per milestone. Channel: net_worth_milestones. IDs: hashCode.
+  static Future<void> checkNetWorthMilestone(double netWorth) async {
+    await init();
+    if (kIsWeb) return;
+    try {
+      const milestones = [50000, 100000, 250000, 500000, 1000000];
+      for (final amount in milestones) {
+        if (netWorth < amount) continue;
+        final key = 'nw_milestone_$amount';
+        final alreadyFired = await DBService.getSetting(key);
+        if (alreadyFired == 'true') continue;
+        await DBService.setSetting(key, 'true');
+        final fmt = amount >= 1000000
+            ? '₱${(amount / 1000000).toStringAsFixed(1)}M'
+            : '₱${(amount / 1000).toStringAsFixed(0)}k';
+        await _plugin.show(
+          ('nw_milestone_$amount').hashCode,
+          '🏆 Net Worth Milestone!',
+          'Your net worth just crossed $fmt! You\'ve built real wealth. 🎉',
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'net_worth_milestones',
+              'Net Worth Milestones',
+              channelDescription: 'Round-number wealth milestone celebrations',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+          ),
+        );
+        break; // one milestone per check
+      }
+    } catch (_) {}
+  }
+
+  // ── FIX I: Missed recurring payment reminder ──────────────────────────────
+
+  /// For each recurring expense where next_date was 1–3 days ago and no matching
+  /// expense logged within 2 days of that date. Channel: recurring_due.
+  static Future<void> checkMissedRecurring() async {
+    await init();
+    if (kIsWeb) return;
+    try {
+      final todayKey = DateTime.now().toIso8601String().substring(0, 10);
+      final lastKey = await DBService.getSetting('missed_recurring_last_check');
+      if (lastKey == todayKey) return;
+      await DBService.setSetting('missed_recurring_last_check', todayKey);
+
+      final recurring = await DBService.getRecurring();
+      final allExpenses = await DBService.getExpenses();
+      final now = DateTime.now();
+
+      for (final r in recurring) {
+        if ((r['is_expense'] as int? ?? 1) != 1) continue;
+        final nextDateStr = r['next_date'] as String?;
+        if (nextDateStr == null || nextDateStr.isEmpty) continue;
+
+        try {
+          final nextDate = DateTime.parse(nextDateStr);
+          final daysLate = DateTime(now.year, now.month, now.day)
+              .difference(DateTime(nextDate.year, nextDate.month, nextDate.day))
+              .inDays;
+          if (daysLate < 1 || daysLate > 3) continue;
+
+          final dateKey = nextDateStr.substring(0, 10);
+          final gateKey = 'missed_check_${r['id']}_$dateKey';
+          final alreadyFired = await DBService.getSetting(gateKey);
+          if (alreadyFired != null) continue;
+
+          final title = (r['title'] as String).toLowerCase();
+          final category = r['category'] as String;
+          final windowStart = nextDate.subtract(const Duration(days: 2));
+          final windowEnd = nextDate.add(const Duration(days: 2));
+
+          final matched = allExpenses.any((e) {
+            try {
+              final d = DateTime.parse(e.date);
+              if (d.isBefore(windowStart) || d.isAfter(windowEnd)) return false;
+              return e.itemName.toLowerCase().contains(title) ||
+                  (e.category == category);
+            } catch (_) {
+              return false;
+            }
+          });
+
+          if (!matched) {
+            await DBService.setSetting(gateKey, 'true');
+            final amount = (r['amount'] as num).toDouble();
+            await _plugin.show(
+              ('missed_${r['id']}_$dateKey').hashCode,
+              '🔁 Did you pay ${r['title']}?',
+              '${r['title']} was due $daysLate day${daysLate == 1 ? '' : 's'} ago (₱${amount.toStringAsFixed(0)}). Log it if you\'ve paid, or update the due date.',
+              const NotificationDetails(
+                android: AndroidNotificationDetails(
+                  'recurring_due',
+                  'Recurring Due',
+                  channelDescription: 'Recurring transaction reminders',
+                  importance: Importance.defaultImportance,
+                  priority: Priority.defaultPriority,
+                ),
+              ),
+            );
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  // ── FIX F: Exchange rate movement alert ───────────────────────────────────
+
+  /// Weekly comparison of PHP vs USD (and SAR, AED if cached).
+  /// Fires when rate changed ≥threshold% vs previous week.
+  /// Channel: exchange_rate_alerts. ID: hashCode of 'fx_alert_$code'.
+  /// Gate: show_exchange_rate_alerts (default: true). Once per ISO week.
+  static Future<void> checkExchangeRateAlert() async {
+    await init();
+    if (kIsWeb) return;
+    try {
+      final enabled =
+          (await DBService.getSetting('show_exchange_rate_alerts')) != 'false';
+      if (!enabled) return;
+
+      final now = DateTime.now();
+      // ISO week key
+      final weekKey =
+          '${now.year}-W${_isoWeek(now).toString().padLeft(2, '0')}';
+      final lastKey = await DBService.getSetting('exchange_rate_alert_week');
+      if (lastKey == weekKey) return;
+      await DBService.setSetting('exchange_rate_alert_week', weekKey);
+
+      final thresholdStr =
+          await DBService.getSetting('exchange_rate_alert_threshold') ?? '2.0';
+      final threshold = double.tryParse(thresholdStr) ?? 2.0;
+
+      // Watch currencies: USD always; SAR and AED if cached
+      final watchCodes = ['USD'];
+      final sarRate = await DBService.getSetting('exchange_rate_SAR');
+      if (sarRate != null) watchCodes.add('SAR');
+      final aedRate = await DBService.getSetting('exchange_rate_AED');
+      if (aedRate != null) watchCodes.add('AED');
+
+      for (final code in watchCodes) {
+        final currentRateStr =
+            await DBService.getSetting('exchange_rate_$code');
+        if (currentRateStr == null) continue;
+        final currentRate = double.tryParse(currentRateStr);
+        if (currentRate == null || currentRate <= 0) continue;
+
+        final prevRateStr =
+            await DBService.getSetting('exchange_rate_prev_$code');
+        // Store current as prev for next week's comparison
+        await DBService.setSetting('exchange_rate_prev_$code', currentRateStr);
+
+        if (prevRateStr == null) continue;
+        final prevRate = double.tryParse(prevRateStr);
+        if (prevRate == null || prevRate <= 0) continue;
+
+        final changePct = ((currentRate - prevRate) / prevRate) * 100;
+        if (changePct.abs() < threshold) continue;
+
+        final direction = changePct > 0 ? 'weakened' : 'strengthened';
+        final sign = changePct > 0 ? '+' : '';
+        await _plugin.show(
+          ('fx_alert_$code').hashCode,
+          '💱 PHP $direction vs $code this week',
+          'PHP/$code moved from ${prevRate.toStringAsFixed(2)} to ${currentRate.toStringAsFixed(2)} ($sign${changePct.toStringAsFixed(1)}%). Consider timing your remittance.',
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'exchange_rate_alerts',
+              'Exchange Rate Alerts',
+              channelDescription: 'PHP movement vs foreign currencies',
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
+            ),
+          ),
+        );
+        break; // one FX alert per week max
+      }
+    } catch (_) {}
+  }
+
+  static int _isoWeek(DateTime date) {
+    final thursday = date.add(Duration(days: 4 - date.weekday));
+    final firstThursday = DateTime(thursday.year, 1, 4);
+    final firstMonday =
+        firstThursday.subtract(Duration(days: firstThursday.weekday - 1));
+    return ((thursday.difference(firstMonday).inDays) / 7).ceil() + 1;
   }
 }

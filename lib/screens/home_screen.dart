@@ -851,6 +851,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final alerts = await StartupAlertsService.checkAlerts();
+
+    // Smart alerts: run new notification checks on app open
+    unawaited(NotificationService.checkInstallmentsDue());
+    unawaited(NotificationService.checkPalawaganReminders());
+    unawaited(NotificationService.checkGovContributionsDue());
+    unawaited(NotificationService.checkMissedRecurring());
+    unawaited(NotificationService.checkExchangeRateAlert());
+
     if (alerts.isEmpty || !mounted) return;
 
     // Separate the gap alert from the rest so we can handle it interactively
