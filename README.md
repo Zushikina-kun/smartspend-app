@@ -28,7 +28,7 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
 
 ## What's New in v3.5.15
 
-- 🛠️ **Tests & polish** — bulk savings-goal DB query (N+1 eliminated), history cap raised (500 for wallets/recurring, 1,000 for expenses/income), completed-goal chip fix, test coverage for RemittanceService/SssService/DoeService
+- 🛠️ **Tests & polish** — bulk round-up query (N+1 eliminated), history caps raised 50 → 200, round-up chip hidden on completed goals, new tests for RemittanceService/SssService/DoeService
 
 *Previous release:*
 

@@ -24,7 +24,7 @@ class WhatsNewScreen extends StatelessWidget {
     (
       '🛠️',
       'Tests & Polish (v3.5.15)',
-      'Bulk savings-goal DB query eliminates N+1 queries. History caps raised to 500 for wallets/recurring, 1,000 for expenses/income. Completed-goal chip now correctly filters. Test coverage added for RemittanceService, SssService, and DoeService.',
+      'Bulk round-up query eliminates N+1 queries. History caps raised from 50 to 200 rows. Round-up chip is now hidden on completed goals. New tests added for RemittanceService, SssService, and DoeService.',
     ),
     (
       '💱',
