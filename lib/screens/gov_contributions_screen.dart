@@ -739,13 +739,29 @@ class _GovContributionsScreenState extends State<GovContributionsScreen>
                     size: 18, color: cs.onSurface.withOpacity(0.6)),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    'Log your contributions as expenses using the "SSS", "PhilHealth", or "Pag-IBIG" categories. They will automatically appear here.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: cs.onSurface.withOpacity(0.7),
-                      height: 1.4,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Log your contributions as expenses using the "SSS", "PhilHealth", or "Pag-IBIG" categories. They will automatically appear here.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurface.withOpacity(0.7),
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '• SSS: 4.5% employee / 9.5% employer (Jan 2023, Circular 2023-001). Verify at sss.gov.ph\n'
+                        '• PhilHealth: 5% (2.5%/2.5%), floor ₱10,000, ceiling ₱100,000 (2024, Circular 2023-0014). Verify at philhealth.gov.ph\n'
+                        '• Pag-IBIG: 1% (salary ≤ ₱1,500) or 2% (salary > ₱1,500); employer matches up to ₱200/month (RA 9679). Verify at pagibigfund.gov.ph',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurface.withOpacity(0.55),
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -778,7 +794,7 @@ class _GovContributionsScreenState extends State<GovContributionsScreen>
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   Text(
-                    'Based on 2026 PhilHealth rates',
+                    'Based on 2024 PhilHealth rates (Circular 2023-0014)',
                     style: TextStyle(
                         fontSize: 13, color: cs.onSurface.withOpacity(0.6)),
                   ),
@@ -787,10 +803,12 @@ class _GovContributionsScreenState extends State<GovContributionsScreen>
             ),
             InfoButton(
               title: 'PhilHealth Contribution Rates',
-              body: 'PhilHealth 2026 rates: 5% of monthly basic salary. '
-                  'Maximum contribution is ₱5,000 (salary cap at ₱100,000). '
-                  'For employed members, contributions are split 50-50 between employee and employer. '
+              body: 'PhilHealth 2024 rates: 5% of monthly basic salary. '
+                  'Minimum contribution ₱500 (salary floor ₱10,000). '
+                  'Maximum contribution ₱5,000 (salary cap ₱100,000). '
+                  'For employed members, contributions are split 50-50 between employee (2.5%) and employer (2.5%). '
                   'Self-employed and voluntary members pay 100% of the contribution. '
+                  'Effective Jan 2024 per PhilHealth Circular 2023-0014. '
                   'Verify your actual coverage at philhealth.gov.ph portal.',
             ),
           ],

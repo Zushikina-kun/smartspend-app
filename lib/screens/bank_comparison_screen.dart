@@ -134,7 +134,7 @@ class _BankComparisonScreenState extends State<BankComparisonScreen>
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Text(
-                "💡 Digital banks offer higher interest rates (3-5% vs 0.25% traditional) with no maintaining balance. All are PDIC-insured up to ₱500,000.",
+                "💡 Digital banks offer higher interest rates (3-5% vs 0.25% traditional) with no maintaining balance. All are PDIC-insured up to ₱500,000.\n\nRates as of Dec 2024. Verify with your bank before opening an account.",
                 style: TextStyle(fontSize: 12, height: 1.4),
               ),
             ),
@@ -231,18 +231,32 @@ class _BankComparisonScreenState extends State<BankComparisonScreen>
   }
 
   Widget _buildBankHeader() {
+    final ratesAsOf = _data['rates_as_of'] as String?;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-                "${(_data['banks'] as List? ?? []).where((b) => b['type'] != 'digital').length} Traditional Banks",
-                style:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                    "${(_data['banks'] as List? ?? []).where((b) => b['type'] != 'digital').length} Traditional Banks",
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 14)),
+              ),
+              const Text("Sorted by min balance",
+                  style: TextStyle(fontSize: 11, color: Colors.grey)),
+            ],
           ),
-          const Text("Sorted by min balance",
-              style: TextStyle(fontSize: 11, color: Colors.grey)),
+          if (ratesAsOf != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              "Rates as of $ratesAsOf. Verify with your bank before opening an account.",
+              style: const TextStyle(
+                  fontSize: 11, color: Colors.grey, height: 1.3),
+            ),
+          ],
         ],
       ),
     );

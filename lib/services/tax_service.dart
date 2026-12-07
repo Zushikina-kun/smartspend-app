@@ -1,5 +1,6 @@
 class TaxService {
   /// Estimates monthly income tax based on PH BIR TRAIN Law tax table.
+  /// TRAIN Law (RA 10963), effective January 2023.
   /// Input: monthly income in PHP
   /// Output: estimated monthly tax in PHP
   /// NOTE: Estimation only — not official tax advice.

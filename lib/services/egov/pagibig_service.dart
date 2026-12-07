@@ -2,28 +2,34 @@ import 'dart:math';
 
 /// Pag-IBIG Fund calculation service for contributions, housing loans, and MP2 savings
 class PagIBIGService {
-  /// Calculate monthly Pag-IBIG contribution
-  /// Based on 2026 rates: 2% employee + 2% employer = 4% total
-  /// Salary cap: minimum ₱1,500, maximum ₱5,000 for computation
-  static Map<String, double> calculateMonthlyContribution(double monthlySalary) {
-    // Apply salary cap for computation
-    double cappedSalary = monthlySalary;
-    if (cappedSalary < 1500) {
-      cappedSalary = 1500;
-    }
-    if (cappedSalary > 5000) {
-      cappedSalary = 5000;
+  /// Calculate monthly Pag-IBIG contribution.
+  /// Employee rates (RA 9679):
+  ///   ≤ ₱1,500/month → 1% of monthly salary
+  ///   > ₱1,500/month → 2% of monthly salary
+  /// Employer contribution matches the employee share, capped at ₱200/month.
+  static Map<String, double> calculateMonthlyContribution(
+      double monthlySalary) {
+    if (monthlySalary <= 0) {
+      return {
+        'employee': 0.0,
+        'employer': 0.0,
+        'total': 0.0,
+        'cappedSalary': 0.0
+      };
     }
 
-    double employeeContribution = cappedSalary * 0.02;
-    double employerContribution = cappedSalary * 0.02;
-    double totalContribution = employeeContribution + employerContribution;
+    final double employeeRate = monthlySalary <= 1500.0 ? 0.01 : 0.02;
+    final double employeeContribution = monthlySalary * employeeRate;
+    // Employer matches employee share, capped at ₱200
+    final double employerContribution = employeeContribution.clamp(0.0, 200.0);
+    final double totalContribution =
+        employeeContribution + employerContribution;
 
     return {
       'employee': employeeContribution,
       'employer': employerContribution,
       'total': totalContribution,
-      'cappedSalary': cappedSalary,
+      'cappedSalary': monthlySalary,
     };
   }
 
@@ -75,7 +81,7 @@ class PagIBIGService {
     double annualDividendRate = 7.0,
   }) {
     List<Map<String, dynamic>> projections = [];
-    
+
     double totalContributions = 0;
     double totalDividends = 0;
     double currentBalance = 0;
@@ -84,13 +90,13 @@ class PagIBIGService {
       // Add contributions for the year
       double yearContributions = monthlyContribution * 12;
       totalContributions += yearContributions;
-      
+
       // Calculate dividends on balance at start of year plus half of current year contributions
       // (assuming contributions are spread throughout the year)
       double averageBalance = currentBalance + (yearContributions / 2);
       double yearDividends = averageBalance * (annualDividendRate / 100);
       totalDividends += yearDividends;
-      
+
       // Update balance
       currentBalance = totalContributions + totalDividends;
 
@@ -141,17 +147,12 @@ class PagIBIGService {
   /// Get contribution rate details and notes
   static Map<String, dynamic> getContributionInfo() {
     return {
-      'employeeRate': 2.0,
-      'employerRate': 2.0,
-      'totalRate': 4.0,
-      'minSalary': 1500.0,
-      'maxSalary': 5000.0,
+      'employeeRate': '1% (salary ≤ ₱1,500) or 2% (salary > ₱1,500)',
+      'employerRate': 'Matches employee share, capped at ₱200/month',
       'notes': [
-        'Employee contribution: 2% of monthly salary',
-        'Employer contribution: 2% of monthly salary',
-        'Total contribution: 4% of monthly salary',
-        'Salary cap: ₱1,500 minimum, ₱5,000 maximum for computation',
-        'Contributions are mandatory for all employees',
+        'Employee: 1% if monthly salary ≤ ₱1,500; 2% if > ₱1,500',
+        'Employer: matches employee share, maximum ₱200/month',
+        'Contributions are mandatory for all employees (RA 9679)',
       ],
     };
   }

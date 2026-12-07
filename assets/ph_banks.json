@@ -1,4 +1,5 @@
 {
+  "rates_as_of": "2024-12",
   "banks": [
     {"name": "BDO Unibank", "type": "universal", "min_balance": 2000, "savings_rate": 0.25, "atm_fee": 0, "online": true, "branches": 1500},
     {"name": "BPI", "type": "universal", "min_balance": 3000, "savings_rate": 0.25, "atm_fee": 0, "online": true, "branches": 900},
