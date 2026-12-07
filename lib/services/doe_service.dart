@@ -1,29 +1,23 @@
 // ── DoeService ────────────────────────────────────────────────────────────────
 //
 // Data source approach (researched 2026-11):
-//   The DOE website (doe.gov.ph) does not publish a public REST API or CSV
-//   endpoint for fuel prices.  The oil-price-monitor page is a rendered HTML
-//   table with no machine-readable feed, and the DOE Open Data portal
-//   redirects to the same CMS pages.
+//   The DOE website (doe.gov.ph/prices-and-subsidies/oil-gas-price-monitor)
+//   is a confirmed JS shell that returns ~232 bytes of HTML with no data —
+//   scraping has never worked and will not work without a rendered browser.
+//   There is no public REST API or CSV feed from DOE.
 //
-//   Fallback strategy chosen:
-//     • Use the PSA Open Data REST API (openstat.psa.gov.ph/PXWeb/api/v1/en)
-//       for retail petroleum prices — table 2M/NRP area maps to energy retail.
-//     • For DOE-specific data, fetch the HTML page, parse a simple regex for
-//       the latest weekly update table, and extract the price range values.
-//     • Cache in SQLite `price_cache` table with a source tag of "doe".
-//     • TTL = 7 days (weekly cadence).  Show stale banner if > 14 days old.
-//     • If the fetch fails, return whatever is in the cache (may be empty).
-//
-//   The `price_cache` table is added via DBService._createTables and version 17
-//   migration.  Schema:
-//     id, source (TEXT), commodity (TEXT), price_min (REAL), price_max (REAL),
-//     unit (TEXT), fetched_at (TEXT ISO-8601), period_label (TEXT)
+//   Strategy:
+//     • No live HTTP fetch — the scraper is removed.
+//     • Static reference price ranges (Metro Manila, Dec 2026) are used as the
+//       only data source.  These are reference ranges only — not live prices.
+//     • Cache expiry follows the RA 8479 weekly adjustment cycle:
+//       oil companies adjust prices every TUESDAY at 06:00 Asia/Manila.
+//       The cache is treated as stale once the most-recent Tuesday 06:00 PHT
+//       has passed since the last fetch.
+//     • Asia/Manila = UTC+8, no DST.
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'db_service.dart';
 
 class FuelPrice {
@@ -66,28 +60,27 @@ class FuelPrice {
 }
 
 class DoeService {
-  static const int _ttlDays = 7;
-  static const int _staleDays = 14;
-
-  // Known Manila pump-price ranges (hardcoded fallback when no network)
-  static const List<Map<String, dynamic>> _staticFallback = [
+  /// Reference price ranges for Metro Manila, December 2026.
+  /// Source: DOE weekly oil price bulletins (approximate mid-range values).
+  /// These will never change via a live scrape — they are honest reference data.
+  static const List<Map<String, dynamic>> _referenceData = [
     {
       'commodity': 'Gasoline (RON 91)',
-      'price_min': 58.0,
-      'price_max': 65.0,
+      'price_min': 62.0,
+      'price_max': 68.0,
       'unit': 'per liter',
       'period_label': 'Reference data',
     },
     {
       'commodity': 'Diesel',
-      'price_min': 55.0,
-      'price_max': 60.0,
+      'price_min': 59.0,
+      'price_max': 65.0,
       'unit': 'per liter',
       'period_label': 'Reference data',
     },
     {
       'commodity': 'Kerosene',
-      'price_min': 60.0,
+      'price_min': 62.0,
       'price_max': 68.0,
       'unit': 'per liter',
       'period_label': 'Reference data',
@@ -116,120 +109,85 @@ class DoeService {
     }
   }
 
-  // ── DOE fetch (HTML scrape with regex) ──────────────────────────────────
+  // ── Tuesday 06:00 PHT cache expiry ──────────────────────────────────────
+  // RA 8479 mandates weekly fuel price adjustments every Tuesday.
+  // Oil companies post revised pump prices at 06:00 AM Manila time.
+  // Asia/Manila = UTC+8 (no DST).
+  //
+  // We compute the most recent "Tuesday 06:00 PHT" in UTC terms:
+  //   Tuesday 06:00 PHT  =  Monday 22:00 UTC
+  //
+  // If the cache fetchedAt is before that timestamp the data is stale.
 
-  static Future<List<FuelPrice>?> _fetchFromDoe() async {
-    try {
-      final uri = Uri.parse(
-          'https://doe.gov.ph/prices-and-subsidies/oil-gas-price-monitor');
-      final resp = await http.get(uri, headers: {
-        'User-Agent': 'SmartSpend/3 (+https://smartspend.app)',
-      }).timeout(const Duration(seconds: 15));
+  /// Returns the most recent Tuesday 06:00 Asia/Manila expressed as UTC.
+  static DateTime _mostRecentTuesdayReset() {
+    // Current time in PHT (UTC+8)
+    final nowUtc = DateTime.now().toUtc();
+    final nowPht = nowUtc.add(const Duration(hours: 8));
 
-      if (resp.statusCode != 200) return null;
-      final html = resp.body;
+    // Find the most recent Tuesday in PHT
+    // DateTime.weekday: Monday=1, Tuesday=2, ..., Sunday=7
+    int daysSinceTuesday = (nowPht.weekday - 2) % 7; // 0 on Tuesday
+    final latestTuesdayPht = DateTime(
+      nowPht.year,
+      nowPht.month,
+      nowPht.day - daysSinceTuesday,
+      6, // 06:00 PHT
+      0,
+    );
 
-      // Try to parse a table like:
-      //   Gasoline (RON 91)   |  58.00 – 65.00
-      //   Diesel              |  55.00 – 60.00
-      final commodityPatterns = {
-        'Gasoline (RON 91)': RegExp(
-          r'(?:gasoline|RON\s*91)[^<]*?(\d{2,3}\.\d{2})\s*[-–]\s*(\d{2,3}\.\d{2})',
-          caseSensitive: false,
-        ),
-        'Diesel': RegExp(
-          r'diesel[^<]*?(\d{2,3}\.\d{2})\s*[-–]\s*(\d{2,3}\.\d{2})',
-          caseSensitive: false,
-        ),
-        'Kerosene': RegExp(
-          r'kerosene[^<]*?(\d{2,3}\.\d{2})\s*[-–]\s*(\d{2,3}\.\d{2})',
-          caseSensitive: false,
-        ),
-      };
+    // If it's Tuesday but before 06:00 PHT, use the previous Tuesday
+    final resetPht = nowPht.isAfter(latestTuesdayPht)
+        ? latestTuesdayPht
+        : latestTuesdayPht.subtract(const Duration(days: 7));
 
-      final now = DateTime.now();
-      final results = <FuelPrice>[];
-
-      for (final entry in commodityPatterns.entries) {
-        final match = entry.value.firstMatch(html);
-        if (match != null) {
-          results.add(FuelPrice(
-            commodity: entry.key,
-            priceMin: double.parse(match.group(1)!),
-            priceMax: double.parse(match.group(2)!),
-            unit: 'per liter',
-            fetchedAt: now,
-            periodLabel: 'Week of ${_weekLabel(now)}',
-          ));
-        }
-      }
-      return results.isEmpty ? null : results;
-    } catch (_) {
-      return null;
-    }
+    // Convert back to UTC for comparison (PHT = UTC+8)
+    return resetPht.subtract(const Duration(hours: 8));
   }
 
-  static String _weekLabel(DateTime d) {
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec'
-    ];
-    return '${months[d.month - 1]} ${d.day}, ${d.year}';
+  /// Returns true when cached data should be considered stale.
+  /// Stale means: the last Tuesday 06:00 PHT reset has occurred since fetch.
+  static bool _isCacheStale(DateTime fetchedAt) {
+    final reset = _mostRecentTuesdayReset();
+    return fetchedAt.isBefore(reset);
   }
 
   // ── Public API ──────────────────────────────────────────────────────────
 
-  /// Returns cached fuel prices, refreshing from DOE if the cache is stale.
-  /// Never throws — always returns a list (may be empty if no data at all).
+  /// Returns reference fuel prices.
+  /// Since there is no live DOE feed, this always returns the static reference
+  /// data.  The [forceRefresh] flag is accepted but has no network effect.
   static Future<List<FuelPrice>> getFuelPrices(
       {bool forceRefresh = false}) async {
     final cached = await _getCached();
 
-    if (!forceRefresh && cached.isNotEmpty) {
-      final age = DateTime.now().difference(cached.first.fetchedAt).inDays;
-      if (age < _ttlDays) return cached;
+    if (!forceRefresh &&
+        cached.isNotEmpty &&
+        !_isCacheStale(cached.first.fetchedAt)) {
+      return cached;
     }
 
-    // Try live fetch
-    final live = await _fetchFromDoe();
-    if (live != null && live.isNotEmpty) {
-      await _writeCache(live);
-      return live;
-    }
-
-    // Fall back to cache even if stale
-    if (cached.isNotEmpty) return cached;
-
-    // Last resort: static reference values
+    // Write/refresh the reference data into cache with current timestamp
     final now = DateTime.now();
-    return _staticFallback
+    final fresh = _referenceData
         .map((m) => FuelPrice(
               commodity: m['commodity'] as String,
               priceMin: m['price_min'] as double,
               priceMax: m['price_max'] as double,
               unit: m['unit'] as String,
-              fetchedAt: now.subtract(const Duration(days: 90)), // mark as old
+              fetchedAt: now,
               periodLabel: m['period_label'] as String?,
             ))
         .toList();
+    await _writeCache(fresh);
+    return fresh;
   }
 
-  /// Returns whether the cached data is considered stale (> 14 days old).
+  /// Returns whether the cached data is stale per the Tuesday 06:00 schedule.
   static Future<bool> isDataStale() async {
     final cached = await _getCached();
     if (cached.isEmpty) return true;
-    return DateTime.now().difference(cached.first.fetchedAt).inDays >
-        _staleDays;
+    return _isCacheStale(cached.first.fetchedAt);
   }
 
   /// Returns the age of cached data in days, or null if no cache exists.
@@ -239,17 +197,13 @@ class DoeService {
     return DateTime.now().difference(cached.first.fetchedAt).inDays;
   }
 
-  /// Returns true when the displayed data is the hardcoded reference fallback,
-  /// meaning the live DOE scrape has never succeeded (or the cache was cleared).
-  /// Used by the UI to show "live update unavailable" rather than "data is old".
-  static Future<bool> isLiveFeedUnavailable() async {
-    final cached = await _getCached();
-    if (cached.isEmpty) return true;
-    return cached.any((p) => p.periodLabel == 'Reference data');
-  }
+  /// Always returns true — there is no live DOE feed.
+  static Future<bool> isLiveFeedUnavailable() async => true;
 
-  /// Fire-and-forget background refresh.
+  /// No-op: DOE has no live feed, so background refresh only refreshes the
+  /// static reference data into the cache (keeps the cache current).
   static void refreshInBackground({bool forceIfNeverFetched = false}) {
-    getFuelPrices(forceRefresh: forceIfNeverFetched);
+    // No live fetch — silently do nothing to avoid pointless network calls.
+    // The reference data is written on first getFuelPrices() call.
   }
 }

@@ -101,13 +101,8 @@ void main() async {
     DBService.purgeExpiredDeletedExpenses().catchError((_) {});
     // Proactive nudges — forward-looking alerts (subscription due, pace high, goal close, etc.)
     ProactiveNudgeService.check();
-    // Background refresh of government data feeds (fire-and-forget)
-    // Force a refresh if DOE data has never been successfully fetched
-    DoeService.isLiveFeedUnavailable().then((unavailable) {
-      DoeService.refreshInBackground(forceIfNeverFetched: unavailable);
-    }).catchError((_) {
-      DoeService.refreshInBackground();
-    });
+    // DOE startup refresh removed: doe.gov.ph returns a JS shell with no data.
+    // There is no live DOE feed — DoeService uses honest reference ranges only.
     PsaService.refreshInBackground();
     runApp(const SmartSpendApp());
   }, (error, stack) {

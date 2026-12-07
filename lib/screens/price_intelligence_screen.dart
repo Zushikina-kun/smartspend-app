@@ -939,6 +939,17 @@ class _FuelPricesTabState extends State<_FuelPricesTab> {
         _isLiveFeedUnavailable = liveFeedUnavailable;
         _loading = false;
       });
+      if (forceRefresh) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Showing reference fuel price ranges. Verify current prices at doe.gov.ph.',
+            ),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
     }
   }
 
@@ -996,7 +1007,7 @@ class _FuelPricesTabState extends State<_FuelPricesTab> {
             ..._prices.map((p) => _buildFuelCard(p, cs)),
           const SizedBox(height: 16),
           Text(
-            'Pull down to refresh. Data sourced from DOE Philippines.',
+            'Reference price ranges for Metro Manila. Oil companies adjust prices every Tuesday at 6:00 AM per RA 8479. Verify current prices at doe.gov.ph.',
             style:
                 TextStyle(fontSize: 11, color: cs.onSurface.withOpacity(0.45)),
             textAlign: TextAlign.center,
@@ -1061,7 +1072,7 @@ class _FuelPricesTabState extends State<_FuelPricesTab> {
         SizedBox(width: 8),
         Expanded(
           child: Text(
-            'Live DOE fuel prices unavailable — showing reference data. Pull down to retry.',
+            'Fuel prices are reference ranges. Philippine oil companies adjust prices every Tuesday at 6:00 AM. Verify at the pump or at doe.gov.ph.',
             style: TextStyle(fontSize: 12, color: Colors.black87),
           ),
         ),
