@@ -1,10 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/remittance.dart';
 import '../../services/remittance_service.dart';
 import '../../services/currency_service.dart';
 
-const _currencies = ['USD', 'SAR', 'AED', 'SGD', 'HKD'];
+/// Full display names for the OFW corridor currencies.
+const Map<String, String> _currencyNames = {
+  'USD': 'USD – US Dollar',
+  'SAR': 'SAR – Saudi Riyal',
+  'AED': 'AED – UAE Dirham',
+  'SGD': 'SGD – Singapore Dollar',
+  'HKD': 'HKD – Hong Kong Dollar',
+  'JPY': 'JPY – Japanese Yen',
+  'GBP': 'GBP – British Pound',
+  'EUR': 'EUR – Euro',
+  'KRW': 'KRW – South Korean Won',
+  'QAR': 'QAR – Qatari Riyal',
+};
+
+const _currencies = [
+  'USD',
+  'SAR',
+  'AED',
+  'SGD',
+  'HKD',
+  'JPY',
+  'GBP',
+  'EUR',
+  'KRW',
+  'QAR'
+];
 
 class RemittanceScreen extends StatefulWidget {
   const RemittanceScreen({super.key});
@@ -48,17 +74,16 @@ class _RemittanceScreenState extends State<RemittanceScreen> {
       if (existing == null) {
         await RemittanceService.insert(result);
       } else {
-        await RemittanceService.update(
-            Remittance(
-              id: existing.id,
-              date: result.date,
-              amount: result.amount,
-              currency: result.currency,
-              recipientName: result.recipientName,
-              platform: result.platform,
-              fee: result.fee,
-              notes: result.notes,
-            ));
+        await RemittanceService.update(Remittance(
+          id: existing.id,
+          date: result.date,
+          amount: result.amount,
+          currency: result.currency,
+          recipientName: result.recipientName,
+          platform: result.platform,
+          fee: result.fee,
+          notes: result.notes,
+        ));
       }
       _load();
     }
@@ -76,8 +101,7 @@ class _RemittanceScreenState extends State<RemittanceScreen> {
               child: const Text('Cancel')),
           TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child:
-                  const Text('Delete', style: TextStyle(color: Colors.red))),
+              child: const Text('Delete', style: TextStyle(color: Colors.red))),
         ],
       ),
     );
@@ -104,8 +128,7 @@ class _RemittanceScreenState extends State<RemittanceScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title:
-                  const Text('Delete', style: TextStyle(color: Colors.red)),
+              title: const Text('Delete', style: TextStyle(color: Colors.red)),
               onTap: () {
                 Navigator.pop(ctx);
                 _confirmDelete(r);
@@ -187,8 +210,8 @@ class _RemittanceScreenState extends State<RemittanceScreen> {
                               child: ListTile(
                                 onLongPress: () => _longPress(ctx, r),
                                 leading: CircleAvatar(
-                                  backgroundColor: theme
-                                      .colorScheme.secondaryContainer,
+                                  backgroundColor:
+                                      theme.colorScheme.secondaryContainer,
                                   child: Text(r.currency,
                                       style: const TextStyle(fontSize: 11)),
                                 ),
@@ -206,13 +229,14 @@ class _RemittanceScreenState extends State<RemittanceScreen> {
                                       style: const TextStyle(
                                           fontWeight: FontWeight.bold),
                                     ),
-                                    Text(
-                                      CurrencyService.format(r.amountPHP),
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                              color:
-                                                  theme.colorScheme.secondary),
-                                    ),
+                                    if (r.amountPHP > 0)
+                                      Text(
+                                        CurrencyService.format(r.amountPHP),
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                                color: theme
+                                                    .colorScheme.secondary),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -255,6 +279,11 @@ class _RemittanceFormState extends State<_RemittanceForm> {
   late TextEditingController _notesCtrl;
   late String _currency;
 
+  // Live rate display
+  double? _phpPerUnit; // PHP per 1 unit of _currency
+  String _rateUpdatedLabel = '';
+  bool _rateLoading = false;
+
   @override
   void initState() {
     super.initState();
@@ -265,10 +294,36 @@ class _RemittanceFormState extends State<_RemittanceForm> {
         TextEditingController(text: e != null ? e.amount.toString() : '');
     _recipientCtrl = TextEditingController(text: e?.recipientName ?? '');
     _platformCtrl = TextEditingController(text: e?.platform ?? '');
-    _feeCtrl =
-        TextEditingController(text: e != null && e.fee > 0 ? e.fee.toString() : '');
+    _feeCtrl = TextEditingController(
+        text: e != null && e.fee > 0 ? e.fee.toString() : '');
     _notesCtrl = TextEditingController(text: e?.notes ?? '');
     _currency = e?.currency ?? 'USD';
+    _loadRate(_currency);
+  }
+
+  Future<void> _loadRate(String currency) async {
+    setState(() => _rateLoading = true);
+    final phpPerUnit = await RemittanceService.getPhpPerUnit(currency);
+    // Load update timestamp
+    String updatedLabel = '';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ts = prefs.getString('exchange_rate_updated');
+      if (ts != null) {
+        final dt = DateTime.tryParse(ts);
+        if (dt != null) {
+          final fmt = DateFormat('MMM d yyyy');
+          updatedLabel = fmt.format(dt);
+        }
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _phpPerUnit = phpPerUnit;
+        _rateUpdatedLabel = updatedLabel;
+        _rateLoading = false;
+      });
+    }
   }
 
   @override
@@ -299,6 +354,10 @@ class _RemittanceFormState extends State<_RemittanceForm> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
+    final phpAmount =
+        (_phpPerUnit != null && double.tryParse(_amountCtrl.text) != null)
+            ? double.parse(_amountCtrl.text) * _phpPerUnit!
+            : 0.0;
     final r = Remittance(
       date: _dateCtrl.text,
       amount: double.parse(_amountCtrl.text),
@@ -307,16 +366,16 @@ class _RemittanceFormState extends State<_RemittanceForm> {
       platform: _platformCtrl.text.trim(),
       fee: double.tryParse(_feeCtrl.text) ?? 0.0,
       notes: _notesCtrl.text.trim(),
+      amountPHP: phpAmount,
     );
     Navigator.pop(context, r);
   }
 
   @override
   Widget build(BuildContext context) {
-    final php = double.tryParse(_amountCtrl.text) != null
-        ? RemittanceService.toPHP(
-            double.parse(_amountCtrl.text), _currency)
-        : null;
+    final amount = double.tryParse(_amountCtrl.text);
+    final php =
+        (amount != null && _phpPerUnit != null) ? amount * _phpPerUnit! : null;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -347,8 +406,7 @@ class _RemittanceFormState extends State<_RemittanceForm> {
                   border: OutlineInputBorder(),
                 ),
                 onTap: _pickDate,
-                validator: (v) =>
-                    (v == null || v.isEmpty) ? 'Required' : null,
+                validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
               ),
               const SizedBox(height: 12),
 
@@ -358,8 +416,8 @@ class _RemittanceFormState extends State<_RemittanceForm> {
                   Expanded(
                     child: TextFormField(
                       controller: _amountCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
                         labelText: 'Amount',
                         border: OutlineInputBorder(),
@@ -377,14 +435,45 @@ class _RemittanceFormState extends State<_RemittanceForm> {
                     value: _currency,
                     items: _currencies
                         .map((c) => DropdownMenuItem(
-                            value: c, child: Text(c)))
+                            value: c,
+                            child: Text(_currencyNames[c] ?? c,
+                                style: const TextStyle(fontSize: 13))))
                         .toList(),
                     onChanged: (v) {
-                      if (v != null) setState(() => _currency = v);
+                      if (v != null) {
+                        setState(() => _currency = v);
+                        _loadRate(v);
+                      }
                     },
                   ),
                 ],
               ),
+
+              // Rate display + disclaimer
+              const SizedBox(height: 6),
+              if (_rateLoading)
+                const SizedBox(
+                    height: 14,
+                    width: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+              else if (_phpPerUnit != null) ...[
+                Text(
+                  'Rate: 1 $_currency = ₱${_phpPerUnit!.toStringAsFixed(2)}'
+                  '${_rateUpdatedLabel.isNotEmpty ? ' (mid-market, as of $_rateUpdatedLabel)' : ' (mid-market)'}',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.secondary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Mid-market rate. Actual bank/remittance center rates vary.',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.5)),
+                ),
+              ],
+
               if (php != null) ...[
                 const SizedBox(height: 4),
                 Text(
@@ -422,8 +511,8 @@ class _RemittanceFormState extends State<_RemittanceForm> {
               // Fee
               TextFormField(
                 controller: _feeCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 decoration: const InputDecoration(
                   labelText: 'Transfer Fee (optional)',
                   border: OutlineInputBorder(),

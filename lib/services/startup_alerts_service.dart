@@ -112,6 +112,7 @@ class StartupAlertsService {
         'AED',
         'SAR',
         'NZD',
+        'QAR', // OFW corridor — Qatar
       ];
       final response = await http
           .get(Uri.parse('https://open.er-api.com/v6/latest/PHP'))
