@@ -2,6 +2,34 @@
 
 All notable changes to SmartSpend are documented here.
 
+## [3.5.16] - 2026-12-08
+
+### Added
+- **Smart alerts system** — proactive notifications across six alert types:
+  - **Fuel price spike alert** — fires when pump-price data shows a significant increase; links to the fuel price screen.
+  - **Installment due reminder** — notifies 3 days before an installment payment is due.
+  - **Paluwagan contribution reminder** — fires before each scheduled contribution date using the new `next_contribution_date` column.
+  - **Government contribution deadlines** — SSS, PhilHealth, and Pag-IBIG deadline reminders so contributions are never missed.
+  - **Exchange rate movement alert** — fires when the PHP depreciates ≥2% against any tracked currency since the last check.
+  - **Goal momentum notifications** — alerts when a savings goal is on-track, falling behind, or completed.
+  - **Net worth milestone alerts** — fires once per milestone level (e.g. ₱100K, ₱500K, ₱1M net worth) to celebrate financial progress.
+- **BIR 1701Q date corrections** — quarterly income tax deadlines corrected to May 15 / Aug 15 / Nov 15 / Feb 15 (were previously off by one day in some cases).
+- **LTO registration renewal reminder** — reminder fires on January 31 for vehicle registration renewal.
+- **BIR 2306/2307 withholding certificate reminder** — fires on the 10th of each month.
+- **BIR 2550M monthly VAT reminder** — fires on the 20th of each month for VAT-registered taxpayers.
+- **Home screen smart cards** — five new contextual chips and cards surface on the home screen:
+  - Installment due chip (upcoming payment)
+  - Government contributions deadline chip
+  - Fuel spike card (links to fuel price detail)
+  - Early payoff opportunity card (when ahead on an installment)
+  - High DTI warning card (when debt-to-income ratio exceeds threshold)
+- **DB migrations:**
+  - `paluwagan` table: `next_contribution_date` and `payout_round` columns added for smarter contribution scheduling.
+  - `installment_plans` table: `credit_limit` column added to support credit utilization tracking.
+
+### Fixed
+- **2 null-assignment analyze errors** — two static analysis null-assignment warnings resolved; `flutter analyze` now reports 0 errors.
+
 ## [3.5.15] - 2026-12-07
 
 ### Fixed (tests & polish)

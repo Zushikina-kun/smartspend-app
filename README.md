@@ -1,9 +1,9 @@
 # SmartSpend
 
 **AI-Assisted Financial Tracking & Advisory for Filipinos**  
-Version v3.5.15 | Lucid Frame | Academic Year 2026–2027, 1st Semester
+Version v3.5.16 | Lucid Frame | Academic Year 2026–2027, 1st Semester
 
-[![Download](https://img.shields.io/badge/Download-v3.5.15-00C896?style=for-the-badge&logo=android)](https://github.com/Zushikina-kun/smartspend-app/releases/latest)
+[![Download](https://img.shields.io/badge/Download-v3.5.16-00C896?style=for-the-badge&logo=android)](https://github.com/Zushikina-kun/smartspend-app/releases/latest)
 [![Website](https://img.shields.io/badge/Website-smartspend-00C896?style=for-the-badge&logo=googlechrome)](https://zushikina-kun.github.io/smartspend-app/)
 
 ---
@@ -25,6 +25,16 @@ SmartSpend is free. Source Available License (Non-Commercial) — see LICENSE. I
 SmartSpend is a free AI-powered personal finance tracker for Android, built for everyday Filipino users. It helps you record, analyze, and manage your spending with minimal effort — using voice, camera, or just typing naturally in Taglish or English.
 
 ---
+
+## What's New in v3.5.16
+
+- 🔔 **Smart alerts** — fuel price spike alerts, installment due reminders, paluwagan contribution reminders, government contribution deadlines (SSS, PhilHealth, Pag-IBIG), exchange rate movement alerts (≥2% PHP depreciation), goal momentum notifications, and net worth milestone celebrations
+- 📋 **BIR & tax reminders expanded** — 1701Q dates corrected (May 15 / Aug 15 / Nov 15 / Feb 15); added LTO registration renewal (Jan 31), 2306/2307 withholding (10th of month), 2550M monthly VAT (20th of month)
+- 🏠 **Home screen smart cards** — installment due chip, gov contributions deadline chip, fuel spike card, early payoff card, high DTI warning card
+- 🗄️ **DB migrations** — paluwagan gets `next_contribution_date` + `payout_round`; installment_plans gets `credit_limit`
+- 🐛 **Bug fix** — 2 null-assignment analyze errors resolved
+
+*Previous release:*
 
 ## What's New in v3.5.15
 

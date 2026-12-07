@@ -7,8 +7,8 @@ import '../widgets/peso_mascot.dart';
 class WhatsNewScreen extends StatelessWidget {
   const WhatsNewScreen({super.key});
 
-  static const _version = '3.5.15';
-  static const _prefKey = 'whats_new_seen_3_5_15';
+  static const _version = '3.5.16';
+  static const _prefKey = 'whats_new_seen_3_5_16';
 
   static Future<bool> shouldShow() async {
     final prefs = await SharedPreferences.getInstance();
@@ -21,6 +21,31 @@ class WhatsNewScreen extends StatelessWidget {
   }
 
   static const _features = [
+    (
+      '🔔',
+      'Smart Alerts (v3.5.16)',
+      'The app now proactively notifies you when it matters most: fuel price spikes, upcoming installment payments, paluwagan contribution due dates, government contribution deadlines (SSS, PhilHealth, Pag-IBIG), PHP exchange rate drops of 2% or more, savings goal momentum (on-track / off-track / completed), and net worth milestone celebrations (fires once per milestone level).',
+    ),
+    (
+      '📋',
+      'BIR & Tax Reminders Expanded (v3.5.16)',
+      'BIR 1701Q quarterly deadlines corrected to May 15 / Aug 15 / Nov 15 / Feb 15. Added: LTO registration renewal reminder (Jan 31), BIR 2306/2307 withholding certificate reminder (10th of each month), and BIR 2550M monthly VAT filing reminder (20th of each month).',
+    ),
+    (
+      '🏠',
+      'Home Screen Smart Cards (v3.5.16)',
+      'The home screen now surfaces actionable finance chips and cards: an installment due chip, a government contributions deadline chip, a fuel price spike card, an early payoff opportunity card, and a high debt-to-income ratio warning card.',
+    ),
+    (
+      '🗄️',
+      'Database Updates (v3.5.16)',
+      'Paluwagan table gains next_contribution_date and payout_round columns for smarter scheduling. Installment plans table gains a credit_limit column to support credit utilization tracking.',
+    ),
+    (
+      '🐛',
+      'Bug Fixes (v3.5.16)',
+      'Resolved 2 null-assignment static analysis errors that were flagged by flutter analyze.',
+    ),
     (
       '🛠️',
       'Tests & Polish (v3.5.15)',
