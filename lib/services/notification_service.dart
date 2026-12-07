@@ -1567,7 +1567,7 @@ class NotificationService {
             try {
               final d = DateTime.parse(e.date);
               if (d.isBefore(windowStart) || d.isAfter(windowEnd)) return false;
-              return e.itemName.toLowerCase().contains(title) ||
+              return e.itemName.toLowerCase().contains(title) &&
                   (e.category == category);
             } catch (_) {
               return false;
@@ -1612,9 +1612,11 @@ class NotificationService {
       if (!enabled) return;
 
       final now = DateTime.now();
-      // ISO week key
+      // ISO week key — use thursday.year so late-Dec dates that belong to
+      // next year's ISO W1 are keyed to next year, not the current year.
+      final _thursday = now.add(Duration(days: 4 - now.weekday));
       final weekKey =
-          '${now.year}-W${_isoWeek(now).toString().padLeft(2, '0')}';
+          '${_thursday.year}-W${_isoWeek(now).toString().padLeft(2, '0')}';
       final lastKey = await DBService.getSetting('exchange_rate_alert_week');
       if (lastKey == weekKey) return;
       await DBService.setSetting('exchange_rate_alert_week', weekKey);
@@ -1649,7 +1651,9 @@ class NotificationService {
         final changePct = ((currentRate - prevRate) / prevRate) * 100;
         if (changePct.abs() < threshold) continue;
 
-        final direction = changePct > 0 ? 'weakened' : 'strengthened';
+        // exchange_rate_$code is USD-per-PHP (PHP is base currency).
+        // A rising value means PHP buys more USD → PHP strengthened.
+        final direction = changePct > 0 ? 'strengthened' : 'weakened';
         final sign = changePct > 0 ? '+' : '';
         await _plugin.show(
           ('fx_alert_$code').hashCode,
@@ -1675,6 +1679,6 @@ class NotificationService {
     final firstThursday = DateTime(thursday.year, 1, 4);
     final firstMonday =
         firstThursday.subtract(Duration(days: firstThursday.weekday - 1));
-    return ((thursday.difference(firstMonday).inDays) / 7).ceil() + 1;
+    return (thursday.difference(firstMonday).inDays) ~/ 7 + 1;
   }
 }
