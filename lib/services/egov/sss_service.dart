@@ -331,6 +331,10 @@ class SSSService {
       };
     }
 
+    // SSS Circular 2023-001: minimum MSC is ₱4,000.
+    // Salaries below ₱4,000 are credited at the ₱4,000 MSC floor.
+    if (monthlySalary < 4000) monthlySalary = 4000;
+
     // Find the matching bracket
     for (var bracket in _contributionTable) {
       if (monthlySalary >= bracket['minSalary'] &&

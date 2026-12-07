@@ -1007,7 +1007,7 @@ class _FuelPricesTabState extends State<_FuelPricesTab> {
             ..._prices.map((p) => _buildFuelCard(p, cs)),
           const SizedBox(height: 16),
           Text(
-            'Reference price ranges for Metro Manila. Oil companies adjust prices every Tuesday at 6:00 AM per RA 8479. Verify current prices at doe.gov.ph.',
+            'Reference price ranges for Metro Manila. Oil companies adjust prices every Tuesday at 6:00 AM per RA 8479.',
             style:
                 TextStyle(fontSize: 11, color: cs.onSurface.withOpacity(0.45)),
             textAlign: TextAlign.center,

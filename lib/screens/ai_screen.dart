@@ -24,6 +24,7 @@ import '../services/voice_service.dart';
 import '../services/event_bus.dart';
 import '../services/currency_service.dart';
 import '../services/debug_service.dart';
+import '../services/remittance_service.dart';
 import '../services/undo_service.dart';
 import '../services/behavioral_feedback_service.dart';
 import '../services/app_config.dart';
@@ -2406,7 +2407,10 @@ class _AIScreenState extends State<AIScreen> {
           }
           break;
         case 'convert_currency':
-          // Currency conversion using live cached mid-market rates
+          // Currency conversion using live cached mid-market rates.
+          // Falls back to reference rates (RemittanceService._fallbackRates)
+          // when no cached rate is available, so cold-start users get an
+          // approximate answer instead of a dead-end error.
           final fromCode =
               (action.params['from_currency'] as String? ?? '').toUpperCase();
           final toCode =
@@ -2422,61 +2426,59 @@ class _AIScreenState extends State<AIScreen> {
                 updatedLabel = DateFormat('MMM d, yyyy').format(dt);
               }
             }
-            // All rates are foreign per 1 PHP.
-            // PHP per foreign = 1 / rate.
+            // All cached rates are foreign per 1 PHP.
+            // RemittanceService.getPhpPerUnit returns PHP per 1 foreign unit,
+            // applying fallback rates when the cache is empty.
             double result;
             String resultText;
+            bool usedFallback = false;
+
+            // Helper: check if the rate came from cache or fallback
+            Future<(double, bool)> getRateInfo(String code) async {
+              final raw = prefs.getString('exchange_rate_$code');
+              if (raw != null) {
+                final r = double.tryParse(raw);
+                if (r != null && r > 0) return (1.0 / r, false);
+              }
+              // No cache: use fallback
+              final fb = await RemittanceService.getPhpPerUnit(code);
+              return (fb, true);
+            }
+
             if (fromCode == 'PHP' && toCode == 'PHP') {
               result = convertAmt;
               resultText = '₱${convertAmt.toStringAsFixed(2)}';
             } else if (fromCode == 'PHP') {
-              final rateTo = double.tryParse(
-                  prefs.getString('exchange_rate_$toCode') ?? '');
-              if (rateTo == null || rateTo <= 0) {
-                _showActionSnackbar(
-                    "No cached rate for $toCode — open Currency screen to load rates.");
-                break;
-              }
-              result = convertAmt * rateTo;
+              final (phpPerTo, isFallback) = await getRateInfo(toCode);
+              usedFallback = isFallback;
+              // PHP → foreign: foreignAmount = phpAmount * (1/phpPerTo) but
+              // phpPerTo = PHP per 1 foreign, so foreign = phpAmount / phpPerTo
+              result = convertAmt / phpPerTo;
               final sym = CurrencyService.currencySymbols[toCode] ?? toCode;
               resultText =
                   '$sym${result.toStringAsFixed(toCode == 'JPY' || toCode == 'KRW' ? 0 : 2)} ($toCode)';
             } else if (toCode == 'PHP') {
-              final rateFrom = double.tryParse(
-                  prefs.getString('exchange_rate_$fromCode') ?? '');
-              if (rateFrom == null || rateFrom <= 0) {
-                _showActionSnackbar(
-                    "No cached rate for $fromCode — open Currency screen to load rates.");
-                break;
-              }
-              result = convertAmt / rateFrom;
+              final (phpPerFrom, isFallback) = await getRateInfo(fromCode);
+              usedFallback = isFallback;
+              result = convertAmt * phpPerFrom;
               resultText = '₱${result.toStringAsFixed(2)}';
             } else {
-              final rateFrom = double.tryParse(
-                  prefs.getString('exchange_rate_$fromCode') ?? '');
-              final rateTo = double.tryParse(
-                  prefs.getString('exchange_rate_$toCode') ?? '');
-              if (rateFrom == null || rateFrom <= 0) {
-                _showActionSnackbar(
-                    "No cached rate for $fromCode — open Currency screen to load rates.");
-                break;
-              }
-              if (rateTo == null || rateTo <= 0) {
-                _showActionSnackbar(
-                    "No cached rate for $toCode — open Currency screen to load rates.");
-                break;
-              }
-              final phpAmount = convertAmt / rateFrom;
-              result = phpAmount * rateTo;
+              final (phpPerFrom, isFallbackFrom) = await getRateInfo(fromCode);
+              final (phpPerTo, isFallbackTo) = await getRateInfo(toCode);
+              usedFallback = isFallbackFrom || isFallbackTo;
+              final phpAmount = convertAmt * phpPerFrom;
+              result = phpAmount / phpPerTo;
               final sym = CurrencyService.currencySymbols[toCode] ?? toCode;
               resultText =
                   '$sym${result.toStringAsFixed(toCode == 'JPY' || toCode == 'KRW' ? 0 : 2)} ($toCode)';
             }
-            final disclaimer = updatedLabel.isNotEmpty
-                ? 'mid-market rate as of $updatedLabel — actual bank/remittance center rates vary'
-                : 'mid-market rate — actual bank/remittance center rates vary';
+            final rateNote = usedFallback
+                ? 'approximate reference rate — open Currency screen for live rates'
+                : updatedLabel.isNotEmpty
+                    ? 'mid-market rate as of $updatedLabel'
+                    : 'mid-market rate';
             _showActionSnackbar(
-                '💱 ${convertAmt.toStringAsFixed(fromCode == 'JPY' || fromCode == 'KRW' ? 0 : 2)} $fromCode = $resultText ($disclaimer)');
+                '💱 ${convertAmt.toStringAsFixed(fromCode == 'JPY' || fromCode == 'KRW' ? 0 : 2)} $fromCode = $resultText ($rateNote — actual bank/remittance center rates vary)');
           }
           break;
 

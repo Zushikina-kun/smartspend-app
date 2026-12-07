@@ -109,12 +109,17 @@ class RemittanceService {
     double total = 0;
     for (final row in rows) {
       final r = Remittance.fromMap(row);
-      // Use stored amount_php if available; otherwise recompute
+      // Use stored amount_php if available and positive.
+      // Pre-migration rows have amount_php = 0 (DEFAULT 0 from ALTER TABLE).
+      // For those, fall back to the fallback rate so the total is not understated.
       final stored = (row['amount_php'] as num?)?.toDouble();
       if (stored != null && stored > 0) {
         total += stored;
       } else {
-        total += r.amountPHP;
+        // Best-effort recompute using fallback rates (live cache not available
+        // synchronously here, but fallback rates are correct order-of-magnitude).
+        final phpPerUnit = _fallbackRates[r.currency] ?? 1.0;
+        total += r.amount * phpPerUnit;
       }
     }
     return total;
