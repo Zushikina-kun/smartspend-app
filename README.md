@@ -112,7 +112,7 @@ SmartSpend is a free AI-powered personal finance tracker for Android, built for 
 - 🚗 **LTO Vehicle Renewal** — registration dates, fee calculator, reminders
 - 🏦 **PH Banks Database** — 20 banks, 5 digital banks, e-wallets, investment options comparison
 - 🏅 **Paluwagan Tracker** — rotating savings group management
-- 💱 **34+ currencies** with live exchange rates
+- 💱 **57 currencies** with live exchange rates
 - 🌏 **OFW Tools** — remittance tracking, Balikbayan box tracker
 
 ### Gamification & Engagement
@@ -247,7 +247,7 @@ All models support SmartSpend's 34 agentic actions via tool calling:
 ### Prerequisites
 
 1. Install [Flutter](https://docs.flutter.dev/get-started/install) (stable channel).
-2. An Android device or emulator (API level 23+).
+2. An Android device or emulator (API level 21+, Android 5.0 Lollipop).
 3. Optionally: a Firebase project for cloud sync.
 
 ### API Keys

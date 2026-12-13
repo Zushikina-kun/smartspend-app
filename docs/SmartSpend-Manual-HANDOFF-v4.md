@@ -41,7 +41,7 @@ Done:
 ## 6. App facts (verified from screenshots — v3.5.8 build)
 - Login shows "Smart Spend", "Your AI financial assistant". Options: email/password, Forgot Password, Continue with Google, **Continue Without Account** (data stays on device), **Try Demo (Sample Data)**.
 - Register: Full Name, Email, Password, Confirm Password → blocking **Verify your email** screen (Resend Email, Change Email; auto-advances on link click).
-- Setup: 4 steps — role (General User, Student, Business Owner, Employed), income (Daily, Weekly, Bi-monthly, Monthly, Manual, optional), currency (34+ currencies), biggest challenge. Then a 5-slide tour.
+- Setup: 4 steps — role (General User, Student, Business Owner, Employed), income (Daily, Weekly, Bi-monthly, Monthly, Manual, optional), currency (57 currencies), biggest challenge. Then a 5-slide tour.
 - Bottom bar: **Home, Analytics, Peso (center), Tools, Profile**. Home has a Log Expense button, spending card, My Wallets card, Quick Access grid (9 tiles: Analytics, Bill Calendar, Goals, Debts & Plans, My Wallets, Budgets, Import, Recurring, Achievements), chat bar.
 - Wallets: Cash on Hand, GCash, Maya, GrabPay, ShopeePay, Coins.ph, banks. Each has history, edit, delete. Wallet balances are now linked to expenses — deleting/editing an expense auto-adjusts the wallet.
 - Budgets: 17 built-in categories (Food, Transportation, Bills, Shopping, Entertainment, Gaming, Health, Education, Personal Care, Clothing, Gifts, Travel, Pets, SSS, PhilHealth, Pag-IBIG, Others). Fixed ₱ or % of income. Period can be daily/weekly/biweekly/monthly.

@@ -583,7 +583,7 @@ Update these in Firebase Console → Remote Config. The app fetches them on star
 | Flutter | 3.41.6 (stable) | `flutter channel stable && flutter upgrade` |
 | Dart | Included with Flutter | ≥3.0.0 |
 | Java JDK | 17 | Required by Gradle |
-| Android SDK | API 33+ target, API 36 recommended | Via Android Studio |
+| Android SDK | API 21 minimum (Android 5.0), API 36 compile/target | Via Android Studio |
 
 ### Local Dev Setup (Step by Step)
 
